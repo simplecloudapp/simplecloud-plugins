@@ -16,6 +16,10 @@ dependencies {
     paperweight.paperDevBundle(libs.versions.paper)
 }
 
+configurations.configureEach {
+    resolutionStrategy.capabilitiesResolution.all { selectHighestVersion() }
+}
+
 sourceSets {
     main {
         kotlin {
@@ -38,6 +42,6 @@ tasks.shadowJar {
 
 modrinth {
     projectId.set("FZ0Sdplu")
-    gameVersions.set(listOf("26.2", "26.3"))
+    gameVersions.set(listOf("26.2", "26.3", "26.4"))
     loaders.addAll("paper", "purpur", "folia")
 }
