@@ -16,7 +16,7 @@ class PrefixesPaperBootstrap : PluginBootstrap {
 
     override fun bootstrap(context: BootstrapContext) {
         commandManager = PaperCloudCommandManager.create(context)
-        command = PrefixesCommand(commandManager) { JavaPlugin.getPlugin(PrefixesPaper::class.java).prefixes() }
+        command = PrefixesCommand(commandManager) { JavaPlugin.getPlugin(PrefixesPaper::class.java).requirePrefixes() }
         command.registerCommands()
     }
 

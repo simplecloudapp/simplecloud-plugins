@@ -8,8 +8,10 @@ import org.incendo.cloud.paper.PaperCommandManager
 object PaperCloudCommandManager {
 
     /**
-     * Creates a [PaperCommandManager] using [PaperCloudSender]s. Must be called in the plugin bootstrap, commands
-     * must be registered there too, and [PaperCommandManager.Bootstrapped.onEnable] must be called in onEnable.
+     * Creates a [PaperCommandManager] using [PaperCloudSender]s. Must be called in the plugin bootstrap, because a
+     * manager created after the server started fails on Paper 26.4 in cloud-paper 2.0.1. Commands must be registered
+     * in the bootstrap too, since the manager locks registration before plugins are enabled, and
+     * [PaperCommandManager.Bootstrapped.onEnable] must be called in onEnable.
      */
     fun create(
         context: BootstrapContext,
