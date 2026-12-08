@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.2
+
+### Fixed
+- The plugin failed to enable on Paper 26.4 with `ClassNotFoundException: net.minecraft.commands.synchronization.ArgumentTypeInfos`. It now supports Paper and Purpur 26.4.
+
 ## 1.2.1
 
 ### Changed
