@@ -70,7 +70,7 @@ class PrefixesMinestom private constructor(
             permissions::hasPermission,
         )
 
-        PrefixesCommand(commandManager, prefixes).register()
+        PrefixesCommand(commandManager) { prefixes }.register()
     }
 
     companion object {

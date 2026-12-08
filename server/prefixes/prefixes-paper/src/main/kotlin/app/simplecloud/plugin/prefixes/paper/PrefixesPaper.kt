@@ -1,6 +1,6 @@
 package app.simplecloud.plugin.prefixes.paper
 
-import app.simplecloud.plugin.core.paper.command.PaperCloudCommandManager
+import app.simplecloud.plugin.core.paper.command.PaperCloudSender
 import app.simplecloud.plugin.prefixes.api.PrefixesApi
 import app.simplecloud.plugin.prefixes.paper.display.PaperDisplayManager
 import app.simplecloud.plugin.prefixes.paper.display.PaperTablist
@@ -12,12 +12,18 @@ import app.simplecloud.plugin.prefixes.shared.command.PrefixesCommand
 import org.bukkit.Bukkit
 import org.bukkit.plugin.ServicePriority
 import org.bukkit.plugin.java.JavaPlugin
+import org.incendo.cloud.paper.PaperCommandManager
 import space.chunks.customname.paper.CustomNameManagerImpl
 import java.util.concurrent.TimeUnit
 
-class PrefixesPaper : JavaPlugin() {
+class PrefixesPaper(
+    private val commandManager: PaperCommandManager.Bootstrapped<PaperCloudSender>,
+    private val command: PrefixesCommand<PaperCloudSender>,
+) : JavaPlugin() {
 
     private var prefixes: Prefixes? = null
+
+    fun prefixes(): Prefixes = checkNotNull(prefixes) { "Prefixes is not enabled" }
 
     override fun onEnable() {
         val customNameManager = CustomNameManagerImpl(this)
@@ -40,15 +46,12 @@ class PrefixesPaper : JavaPlugin() {
 
         prefixes.addListener(listener)
 
-        registerCommands(prefixes)
+        commandManager.onEnable()
+        command.registerExceptionHandler()
         prefixes.api.refreshAll()
     }
 
     override fun onDisable() {
         prefixes?.shutdown()
-    }
-
-    private fun registerCommands(prefixes: Prefixes) {
-        PrefixesCommand(PaperCloudCommandManager.create(this), prefixes).register()
     }
 }
