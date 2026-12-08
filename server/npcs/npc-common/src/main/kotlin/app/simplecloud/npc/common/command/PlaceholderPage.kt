@@ -49,6 +49,10 @@ object PlaceholderPage {
                         ),
                     ),
                     Section(
+                        "Several targets",
+                        listOf(Token("<[Lobby,BedWars]_online_players>", "Sum of a number over the listed targets")),
+                    ),
+                    Section(
                         "Persistent servers",
                         listOf(
                             Token("<target_id>", "Server id"),
@@ -133,6 +137,10 @@ object PlaceholderPage {
                             Token("<entry_server_count:STATE>", "Servers in STATE"),
                             Token("<entry_player_count:STATE>", "Players in STATE"),
                         ),
+                    ),
+                    Section(
+                        "Several targets",
+                        listOf(Token("<[Lobby,BedWars]_online_players>", "Sum of a number over the listed targets")),
                     ),
                     Section(
                         "Persistent servers",

@@ -5,6 +5,7 @@ import app.simplecloud.npc.core.cloud.CloudOutageLog
 import app.simplecloud.npc.core.cloud.CloudUnavailableException
 import app.simplecloud.npc.core.cloud.JoinStateResolver
 import app.simplecloud.npc.core.cloud.ServerBridgeResolver
+import app.simplecloud.npc.core.cloud.TargetSumPlaceholders
 import app.simplecloud.npc.core.config.NpcConfig
 import app.simplecloud.npc.core.text.NpcPalette
 import app.simplecloud.npc.core.text.PlayerPlaceholders
@@ -41,7 +42,11 @@ object HologramLineResolver {
 
         return try {
             val resolver = BridgePlaceholders.resolver(bridge)
-            Result.Lines(layout.lines.map { line -> resolveLine(line, line.textAt(now), resolver) })
+            Result.Lines(
+                layout.lines.map { line ->
+                    resolveLine(line, TargetSumPlaceholders.resolve(line.textAt(now)), resolver)
+                },
+            )
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {

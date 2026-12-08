@@ -13,6 +13,7 @@ object PromptTokens {
         PromptPlaceholder("<target_max_players>", "Player slots of the target."),
         PromptPlaceholder("<target_type>", "Server type of the target."),
         PromptPlaceholder("<target_property:key>", "Any cloud property; replace key with its name."),
+        PromptPlaceholder("<[Lobby,BedWars]_online_players>", "Sum of a target number over several targets."),
     )
 
     val PAGES = listOf(

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Sums over several targets in holograms and menus: `<[Lobby,BedWars]_online_players>` adds up
+  `<target_online_players>` of every listed group or persistent server. Works with every number placeholder, for
+  example `<[Lobby,BedWars]_player_count:AVAILABLE>`. Targets that cannot be found count as 0, a placeholder that is
+  not a number stays as it is.
+
 ## 1.2.1
 
 ### Changed
