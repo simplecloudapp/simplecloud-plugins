@@ -66,6 +66,20 @@ class PluginJarTest {
     )
 
     @Test
+    fun `declares every plugin whose classes it names`() {
+        val referenced = referencedClasses()
+        val declared = declaredServerDependencies()
+        val namedPlugins = PLUGIN_PACKAGES.filterKeys { prefix -> referenced.any { it.startsWith(prefix) } }
+        val undeclared = namedPlugins.filterValues { plugin -> plugin !in declared }
+        val problems = undeclared.map { (prefix, plugin) -> "$plugin is not declared, but classes under $prefix are named" }
+
+        if ("plugin.yml" in entries) fail("${jar.name} must only have a paper-plugin.yml, but it also has a plugin.yml")
+        if (problems.isNotEmpty()) {
+            fail("${jar.name} cannot load these plugins' classes:\n" + problems.joinToString("\n") { "  $it" })
+        }
+    }
+
+    @Test
     fun `links against floor adventure`() = assertLinks(floorAdventure)
 
     @Test
@@ -135,6 +149,24 @@ class PluginJarTest {
         return if ("net.kyori" in message || "net/kyori" in message) "${root.javaClass.simpleName}: $message" else null
     }
 
+    private fun referencedClasses(): Set<String> = JarFile(jar).use { archive ->
+        archive.entries().asSequence()
+            .filter { it.name.endsWith(".class") }
+            .flatMap { entry -> referencesIn(archive.getInputStream(entry).use { it.readBytes() }, "") }
+            .toSet()
+    }
+
+    private fun declaredServerDependencies(): Set<String> {
+        val descriptor = JarFile(jar).use { archive ->
+            archive.getInputStream(archive.getEntry("paper-plugin.yml")).use { it.readBytes().decodeToString() }
+        }
+        val serverSection = descriptor.substringAfter("\n  server:\n").lineSequence()
+            .takeWhile { line -> line.isBlank() || line.startsWith("    ") }
+        return serverSection
+            .mapNotNull { line -> DECLARED_PLUGIN.matchEntire(line)?.groupValues?.get(1) }
+            .toSet()
+    }
+
     private fun serverClasspath(adventureVersion: String): List<File> =
         System.getProperty("npc.serverClasspath.$adventureVersion").split(File.pathSeparator).map(::File)
 
@@ -194,5 +226,18 @@ class PluginJarTest {
 
     private companion object {
         const val CLASS_FILE_MAGIC = -0x35014542
+        val DECLARED_PLUGIN = Regex("^    ([^\\s:]+):$")
+        val PLUGIN_PACKAGES = mapOf(
+            "app/simplecloud/api/" to "simplecloud-api",
+            "com/viaversion/" to "ViaVersion",
+            "com/comphenix/protocol/" to "ProtocolLib",
+            "protocolsupport/" to "ProtocolSupport",
+            "org/geysermc/" to "Geyser-Spigot",
+            "net/citizensnpcs/" to "Citizens",
+            "de/oliver/fancynpcs/" to "FancyNpcs",
+            "io/lumine/mythic/" to "MythicMobs",
+            "lol/pyr/znpcsplus/" to "ZNPCsPlus",
+            "me/clip/placeholderapi/" to "PlaceholderAPI",
+        )
     }
 }
