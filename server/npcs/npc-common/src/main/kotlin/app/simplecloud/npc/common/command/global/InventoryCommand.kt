@@ -21,7 +21,7 @@ import org.incendo.cloud.annotations.Argument
 import org.incendo.cloud.annotations.Command
 import org.incendo.cloud.annotations.Permission
 
-class InventoryCommand<C : NpcCommandSender>(pluginContext: NpcPluginContext) : AbstractNpcCommand<C>(pluginContext) {
+class InventoryCommand<C : NpcCommandSender>(context: () -> NpcPluginContext) : AbstractNpcCommand<C>(context) {
 
     @Command("$COMMAND_SYNTAX inventory create")
     @Permission(COMMAND_PERMISSION)
