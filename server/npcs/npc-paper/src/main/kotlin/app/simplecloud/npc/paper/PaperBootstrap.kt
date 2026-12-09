@@ -11,7 +11,9 @@ class PaperBootstrap : PluginBootstrap {
     private lateinit var commandHandler: CommandHandler
 
     override fun bootstrap(context: BootstrapContext) {
-        commandHandler = CommandHandler(context) { JavaPlugin.getPlugin(PaperPlugin::class.java).requirePluginContext() }
+        commandHandler = CommandHandler(context) {
+            JavaPlugin.getPlugin(PaperPlugin::class.java).requirePluginContext()
+        }
         commandHandler.parseCommands()
     }
 

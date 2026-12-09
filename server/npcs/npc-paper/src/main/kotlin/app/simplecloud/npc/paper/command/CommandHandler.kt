@@ -11,13 +11,13 @@ import org.incendo.cloud.paper.PaperCommandManager
 import org.incendo.cloud.parser.standard.StringParser
 
 class CommandHandler(
-    context: BootstrapContext,
-    private val pluginContext: () -> NpcPluginContext,
+    bootstrapContext: BootstrapContext,
+    private val context: () -> NpcPluginContext,
 ) {
     private val commandManager = PaperCommandManager
         .builder(PaperCommandSenderMapper)
         .executionCoordinator(ExecutionCoordinator.simpleCoordinator())
-        .buildBootstrapped(context)
+        .buildBootstrapped(bootstrapContext)
 
     private val annotationParser = AnnotationParser(commandManager, PaperCommandSender::class.java)
 
@@ -30,7 +30,7 @@ class CommandHandler(
         commandManager.brigadierManager().settings().set(BrigadierSetting.FORCE_EXECUTABLE, true)
 
         NpcCommandExceptionHandler.registerTo(commandManager)
-        annotationParser.parse(NpcCommandRegistrar.commands<PaperCommandSender>(pluginContext))
+        annotationParser.parse(NpcCommandRegistrar.commands<PaperCommandSender>(context))
     }
 
     fun onEnable() {
