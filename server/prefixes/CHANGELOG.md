@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.3
+
+### Fixed
+- The Paper plugin failed to enable on Paper 26.4 with `ClassNotFoundException: net.minecraft.commands.synchronization.ArgumentTypeInfos`. It now works on Paper 26.4.
+
 ## 1.2.2
 
 No changes for server owners. Same plugin as 1.2.1, rebuilt with a fix to the release build.

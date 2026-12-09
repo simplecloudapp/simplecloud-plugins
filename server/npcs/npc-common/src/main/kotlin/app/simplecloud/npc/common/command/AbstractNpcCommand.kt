@@ -10,8 +10,10 @@ import app.simplecloud.npc.core.platform.NpcCommandSender
 import app.simplecloud.npc.core.platform.NpcPlayer
 
 abstract class AbstractNpcCommand<C : NpcCommandSender>(
-    protected val pluginContext: NpcPluginContext,
+    private val context: () -> NpcPluginContext,
 ) {
+    protected val pluginContext: NpcPluginContext get() = context()
+
     protected fun findPlayerInteraction(sender: C, value: String): PlayerInteraction? =
         PlayerInteraction.getOrNull(value) ?: run {
             sender.sendError("Unknown interaction {}.", value)

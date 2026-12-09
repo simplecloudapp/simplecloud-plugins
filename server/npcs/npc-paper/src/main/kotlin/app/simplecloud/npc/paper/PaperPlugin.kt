@@ -35,7 +35,9 @@ import org.bukkit.plugin.java.JavaPlugin
 import java.util.logging.Level
 import kotlin.io.path.exists
 
-class PaperPlugin : JavaPlugin() {
+class PaperPlugin(
+    private val commandHandler: CommandHandler,
+) : JavaPlugin() {
 
     private lateinit var pluginContext: NpcPluginContext
     private var editorWiring: EditorWiring? = null
@@ -43,6 +45,11 @@ class PaperPlugin : JavaPlugin() {
     private var providerWiring: ProviderWiring? = null
 
     override fun onLoad() = PacketStack.load(this)
+
+    fun requirePluginContext(): NpcPluginContext {
+        check(::pluginContext.isInitialized) { "SimpleCloud NPCs is not enabled" }
+        return pluginContext
+    }
 
     override fun onEnable() {
         try {
@@ -100,7 +107,7 @@ class PaperPlugin : JavaPlugin() {
         Listeners.register(this, NpcInteractPacketListener(this, onInteract), RealEntityClickGuard(), inventoryViews)
         Listeners.register(this, *editors.listeners.toTypedArray())
         Listeners.register(this, PushbackListener(pluginContext.npcRepository))
-        CommandHandler(pluginContext, this).parseCommands()
+        commandHandler.onEnable()
         BackgroundTasks.launch { runCatching { CloudListCache.warmUp() } }
 
         ProviderReadyWait.schedule(this, providers.routing) {

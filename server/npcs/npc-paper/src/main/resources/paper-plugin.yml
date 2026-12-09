@@ -1,0 +1,74 @@
+name: simplecloud-npc
+prefix: SimpleCloud-NPC
+provides:
+  - SimpleCloud-NPC
+version: '${version}'
+authors: [PrexorJustin, MrManHD]
+main: app.simplecloud.npc.paper.PaperPlugin
+bootstrapper: app.simplecloud.npc.paper.PaperBootstrap
+api-version: '1.20.6'
+
+dependencies:
+  bootstrap:
+    simplecloud-api:
+      load: BEFORE
+      required: true
+  server:
+    simplecloud-api:
+      load: BEFORE
+      required: true
+    Citizens:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    FancyNpcs:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    MythicMobs:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    PlaceholderAPI:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    ZNPCsPlus:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    ProtocolLib:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    ProtocolSupport:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    ViaVersion:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    ViaBackwards:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    ViaRewind:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    Geyser-Spigot:
+      load: BEFORE
+      required: false
+      join-classpath: true
+
+permissions:
+  simplecloud.npcs.command:
+    description: Manage SimpleCloud NPCs
+    default: op
+  simplecloud.npcs.inventory.open:
+    description: Open menus with /scnpcs inventory open
+    default: true
+  simplecloud.npcs.inventory.open.others:
+    description: Open menus for other players
+    default: op

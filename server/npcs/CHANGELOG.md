@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.2
+
+### Fixed
+- The plugin failed to enable on Paper 26.4, first with `NMS_ITEM_STACK_CLASS is null` and then with `ClassNotFoundException: net.minecraft.commands.synchronization.ArgumentTypeInfos`. It now works on Paper 26.4.
+
+### Changed
+- The plugin is now a Paper plugin, with a `paper-plugin.yml` instead of a `plugin.yml`.
+
 ## 1.2.1
 
 ### Changed

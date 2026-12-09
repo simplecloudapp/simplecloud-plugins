@@ -46,6 +46,7 @@ modrinth {
         "26.1.2",
         "26.2",
         "26.3",
+        "26.4",
     )
     changelog.set(providers.gradleProperty("changelogFile").map { path -> File(path).readText() })
     syncBodyFrom.set(file("../README.md").readText())

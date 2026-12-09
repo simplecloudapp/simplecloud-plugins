@@ -10,13 +10,13 @@ import app.simplecloud.npc.common.plugin.NpcPluginContext
 import app.simplecloud.npc.core.platform.NpcCommandSender
 
 object NpcCommandRegistrar {
-    fun <C : NpcCommandSender> commands(pluginContext: NpcPluginContext): List<Any> = listOf(
-        CommandSuggestions<C>(pluginContext),
-        NpcCommand<C>(pluginContext),
-        NpcTargetCommand<C>(pluginContext),
-        NpcHologramCommand<C>(pluginContext),
-        NpcPushbackCommand<C>(pluginContext),
-        NpcActionCommand<C>(pluginContext),
-        InventoryCommand<C>(pluginContext),
+    fun <C : NpcCommandSender> commands(context: () -> NpcPluginContext): List<Any> = listOf(
+        CommandSuggestions<C>(context),
+        NpcCommand<C>(context),
+        NpcTargetCommand<C>(context),
+        NpcHologramCommand<C>(context),
+        NpcPushbackCommand<C>(context),
+        NpcActionCommand<C>(context),
+        InventoryCommand<C>(context),
     )
 }

@@ -1,6 +1,6 @@
 package app.simplecloud.plugin.core.paper.command
 
-import org.bukkit.plugin.java.JavaPlugin
+import io.papermc.paper.plugin.bootstrap.BootstrapContext
 import org.incendo.cloud.execution.ExecutionCoordinator
 import org.incendo.cloud.paper.PaperCommandManager
 
@@ -8,13 +8,15 @@ import org.incendo.cloud.paper.PaperCommandManager
 object PaperCloudCommandManager {
 
     /**
-     * Creates a [PaperCommandManager] using [PaperCloudSender]s for the given [plugin]. Must be
-     * called in [JavaPlugin.onEnable].
+     * Creates a [PaperCommandManager] using [PaperCloudSender]s. Must be called in the plugin bootstrap, because a
+     * manager created once the Bukkit server exists, from onLoad on, fails on Paper 26.4 in cloud-paper 2.0.1.
+     * Commands must be registered in the bootstrap too, since the manager locks registration before plugins are
+     * enabled, and [PaperCommandManager.Bootstrapped.onEnable] must be called in onEnable.
      */
     fun create(
-        plugin: JavaPlugin,
+        context: BootstrapContext,
         coordinator: ExecutionCoordinator<PaperCloudSender> = ExecutionCoordinator.asyncCoordinator(),
-    ): PaperCommandManager<PaperCloudSender> = PaperCommandManager.builder(PaperCloudSenderMapper)
+    ): PaperCommandManager.Bootstrapped<PaperCloudSender> = PaperCommandManager.builder(PaperCloudSenderMapper)
         .executionCoordinator(coordinator)
-        .buildOnEnable(plugin)
+        .buildBootstrapped(context)
 }
