@@ -22,9 +22,19 @@ class PlaceholderQueryParser(private val types: List<PlaceholderType<*>> = DEFAU
         return null
     }
 
-    private fun findProperty(type: PlaceholderType<*>, rest: String): String? = type.properties
-        .sortedByDescending { it.length }
-        .firstOrNull { rest == it || rest.endsWith("_$it") }
+    private fun findProperty(type: PlaceholderType<*>, rest: String): String? {
+        val viewerProperty = type.propertyPrefixes.firstOrNull { prefix -> rest.startsWith(prefix) && rest.length > prefix.length }
+        if (viewerProperty != null) return rest
+        return type.properties.sortedByDescending { it.length }.firstOrNull { rest == it || rest.endsWith("_$it") }
+            ?: type.propertyPrefixes.firstNotNullOfOrNull { prefix -> findTargetProperty(prefix, rest) }
+    }
+
+    private fun findTargetProperty(prefix: String, rest: String): String? {
+        val index = rest.indexOf("_$prefix")
+        if (index < 0) return null
+        val property = rest.substring(index + 1)
+        return if (property.length > prefix.length) property else null
+    }
 
     private companion object {
         val DEFAULT_TYPES = listOf(PersistentServerPlaceholders, ServerPlaceholders, GroupPlaceholders, NetworkPlaceholders, PlayerPlaceholders)

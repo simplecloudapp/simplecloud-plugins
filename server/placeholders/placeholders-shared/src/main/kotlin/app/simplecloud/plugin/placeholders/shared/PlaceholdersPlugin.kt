@@ -19,6 +19,7 @@ class PlaceholdersPlugin {
     val resolver = PlaceholderResolver(api, PlaceholderQueryParser(types))
 
     fun start() {
+        resolver.start()
         resolver.preloadCurrent(types)
     }
 

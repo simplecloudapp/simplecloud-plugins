@@ -28,24 +28,43 @@ class MiniPlaceholdersExpansion(
         val builder = Expansion.builder("simplecloud").author("SimpleCloud").version(BuildConstants.VERSION)
         types.forEach { type ->
             type.properties.forEach { property ->
-                val key = "${type.prefix}_$property"
-                if (type.isViewerScoped()) {
-                    builder.audiencePlaceholder(Player::class.java, key) { player, queue, _ ->
-                        resolve(type, property, queue, player.uniqueId)
-                    }
-                } else {
-                    builder.globalPlaceholder(key) { queue, _ -> resolve(type, property, queue, null) }
+                register(builder, type, "${type.prefix}_$property") { arguments -> property to arguments }
+            }
+            type.propertyPrefixes.forEach { prefix ->
+                register(builder, type, "${type.prefix}_${prefix.removeSuffix("_")}") { arguments ->
+                    "$prefix${arguments.firstOrNull().orEmpty()}" to arguments.drop(1)
                 }
             }
         }
         return builder.build()
     }
 
-    private fun resolve(type: PlaceholderType<*>, property: String, queue: ArgumentQueue, viewer: UUID?): Tag {
+    private fun register(
+        builder: Expansion.Builder,
+        type: PlaceholderType<*>,
+        key: String,
+        split: (List<String>) -> Pair<String, List<String>>,
+    ) {
+        if (type.isViewerScoped()) {
+            builder.audiencePlaceholder(Player::class.java, key) { player, queue, _ ->
+                resolve(type, queue, player.uniqueId, split)
+            }
+        } else {
+            builder.globalPlaceholder(key) { queue, _ -> resolve(type, queue, null, split) }
+        }
+    }
+
+    private fun resolve(
+        type: PlaceholderType<*>,
+        queue: ArgumentQueue,
+        viewer: UUID?,
+        split: (List<String>) -> Pair<String, List<String>>,
+    ): Tag {
         val arguments = mutableListOf<String>()
         while (queue.hasNext()) arguments += queue.pop().value()
 
-        val target = arguments.joinToString(":").ifEmpty { null }
+        val (property, targetArguments) = split(arguments)
+        val target = targetArguments.joinToString(":").ifEmpty { null }
         val value = resolver.resolve(PlaceholderQuery(type, target, property), viewer)
         return Tag.selfClosingInserting(Component.text(value))
     }
