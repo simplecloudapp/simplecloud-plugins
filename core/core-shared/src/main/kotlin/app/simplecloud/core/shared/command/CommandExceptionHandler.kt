@@ -6,7 +6,11 @@ import app.simplecloud.core.shared.config.command.AbstractCommandMessageConfig
 import app.simplecloud.core.shared.controller.ApiUtils
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
 import org.incendo.cloud.CommandManager
-import org.incendo.cloud.exception.*
+import org.incendo.cloud.exception.ArgumentParseException
+import org.incendo.cloud.exception.CommandExecutionException
+import org.incendo.cloud.exception.InvalidCommandSenderException
+import org.incendo.cloud.exception.InvalidSyntaxException
+import org.incendo.cloud.exception.NoPermissionException
 import org.incendo.cloud.exception.parsing.NumberParseException
 import org.incendo.cloud.parser.standard.BooleanParser
 import org.incendo.cloud.parser.standard.EnumParser

@@ -37,7 +37,15 @@ class ConfigMigrationsTest {
 
     @Test
     fun `only applies the migrations newer than the file version`() {
-        file.writeText("version: 2\nname: Old\ntitle: New\nlegacy: true\n")
+        file.writeText(
+            """
+            version: 2
+            name: Old
+            title: New
+            legacy: true
+
+            """.trimIndent(),
+        )
 
         val config = load(TestMigrations)
 

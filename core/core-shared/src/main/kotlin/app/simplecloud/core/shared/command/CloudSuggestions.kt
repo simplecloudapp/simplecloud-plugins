@@ -2,16 +2,19 @@ package app.simplecloud.core.shared.command
 
 import app.simplecloud.api.CloudApi
 import app.simplecloud.api.group.GroupServerType
+import app.simplecloud.api.player.CloudPlayer
 import app.simplecloud.api.player.ServerSelectionMode
 import app.simplecloud.api.server.ServerState
 import app.simplecloud.core.shared.command.CloudSuggestions.TARGET_TYPE_GROUP
 import app.simplecloud.core.shared.command.CloudSuggestions.TARGET_TYPE_PERSISTENT_SERVER
+import app.simplecloud.core.shared.controller.ApiUtils
 import app.simplecloud.core.shared.controller.getDisplayName
 import app.simplecloud.core.shared.controller.isStopped
 import kotlinx.coroutines.future.*
 import org.incendo.cloud.kotlin.coroutines.SuspendingSuggestionProvider
 import org.incendo.cloud.suggestion.Suggestion
 import org.incendo.cloud.suggestion.SuggestionProvider
+import java.util.concurrent.ConcurrentHashMap
 
 /** Commonly used suggestion providers for commands. */
 object CloudSuggestions {
@@ -19,6 +22,9 @@ object CloudSuggestions {
     const val TARGET_TYPE_GROUP = "group"
     const val TARGET_TYPE_PERSISTENT_SERVER = "ps"
     const val TARGET_TYPE_SERVER = "server"
+
+    private const val PLAYER_CACHE_MILLIS = 3000L
+    private val onlinePlayerCache = ConcurrentHashMap<CloudApi, Pair<Long, List<CloudPlayer>>>()
 
     /** Suggests the names of all groups. */
     fun <C : Any> groups(api: CloudApi): SuggestionProvider<C> =
@@ -123,11 +129,33 @@ object CloudSuggestions {
         }
             .asSuggestionProvider()
 
+    fun <C : Any> groupWorkflows(api: CloudApi, groupArgument: String = "group"): SuggestionProvider<C> =
+        SuspendingSuggestionProvider<C> { context, _ ->
+            try {
+                val group = ApiUtils.findGroup(api, context.get(groupArgument))
+                group?.workflows?.manual().orEmpty().map { Suggestion.suggestion(it) }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+            .asSuggestionProvider()
+
+    fun <C : Any> serverWorkflows(api: CloudApi, serverArgument: String = "server"): SuggestionProvider<C> =
+        SuspendingSuggestionProvider<C> { context, _ ->
+            try {
+                val server = ApiUtils.findServer(api, context.get(serverArgument))
+                server?.serverBase?.workflows?.manual().orEmpty().map { Suggestion.suggestion(it) }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+            .asSuggestionProvider()
+
     /** Suggests the names of all online players. */
     fun <C : Any> onlinePlayers(api: CloudApi): SuggestionProvider<C> =
         SuspendingSuggestionProvider<C> { _, _ ->
             try {
-                api.player().onlinePlayers.await().map { Suggestion.suggestion(it.name) }
+                cachedOnlinePlayers(api).map { Suggestion.suggestion(it.name) }
             } catch (_: Exception) {
                 emptyList()
             }
@@ -139,9 +167,7 @@ object CloudSuggestions {
         SuspendingSuggestionProvider<C> { context, _ ->
             try {
                 val uniqueId = context.sender().getUniqueId()
-                api.player()
-                    .onlinePlayers
-                    .await()
+                cachedOnlinePlayers(api)
                     .filter { it.uniqueId != uniqueId }
                     .map { Suggestion.suggestion(it.name) }
             } catch (_: Exception) {
@@ -174,9 +200,7 @@ object CloudSuggestions {
         SuspendingSuggestionProvider<C> { context, _ ->
             try {
                 val proxy = context.get<String>(proxyArgument)
-                api.player()
-                    .onlinePlayers
-                    .await()
+                cachedOnlinePlayers(api)
                     .filter { it.connectedProxyName.equals(proxy, true) }
                     .map { Suggestion.suggestion(it.name) }
             } catch (_: Exception) {
@@ -184,6 +208,28 @@ object CloudSuggestions {
             }
         }
             .asSuggestionProvider()
+
+    fun <C : Any> playerProperties(api: CloudApi, playerArgument: String = "player"): SuggestionProvider<C> =
+        SuspendingSuggestionProvider<C> { context, _ ->
+            try {
+                val name = context.get<String>(playerArgument)
+                val player = cachedOnlinePlayers(api).firstOrNull { it.name.equals(name, true) }
+                    ?: ApiUtils.findPlayer(api, name)
+                player?.properties.orEmpty().keys.sorted().map { Suggestion.suggestion(it) }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+            .asSuggestionProvider()
+
+    private suspend fun cachedOnlinePlayers(api: CloudApi): List<CloudPlayer> {
+        val now = System.currentTimeMillis()
+        val cached = onlinePlayerCache[api]
+        if (cached != null && now - cached.first < PLAYER_CACHE_MILLIS) return cached.second
+        val players = api.player().onlinePlayers.await()
+        onlinePlayerCache[api] = now to players
+        return players
+    }
 
     /** Suggests the target types [TARGET_TYPE_GROUP] and [TARGET_TYPE_PERSISTENT_SERVER]. */
     fun <C : Any> targetTypes(): SuggestionProvider<C> =

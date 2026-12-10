@@ -7,9 +7,12 @@ import app.simplecloud.api.group.Group
 import app.simplecloud.api.group.GroupStartQueueEntry
 import app.simplecloud.api.persistentserver.PersistentServer
 import app.simplecloud.api.player.CloudPlayer
-import app.simplecloud.api.player.CloudPlayer.ConnectResult
+import app.simplecloud.api.player.ConnectOutcome
+import app.simplecloud.api.player.ConnectStatus
+import app.simplecloud.api.player.ConnectTarget
 import app.simplecloud.api.player.ServerSelectionMode
 import app.simplecloud.api.server.Server
+import app.simplecloud.api.server.ServerQuery
 import app.simplecloud.core.shared.command.CloudSuggestions
 import kotlinx.coroutines.*
 import kotlinx.coroutines.future.*
@@ -22,31 +25,30 @@ object ApiUtils {
     private val statusCodeSuffix = Regex("""\s*\(\d+\)$""")
     private val apiAvailable = isApiAvailable()
 
-    suspend fun findGroup(api: CloudApi, name: String): Group? =
-        api.group().findGroupByName(name).await().orElse(null)
-            ?: api.group().allGroups.await().firstOrNull { it.name.equals(name, true) }
+    suspend fun findGroup(api: CloudApi, name: String): Group? {
+        val groups = api.group().allGroups.await()
+        return groups.firstOrNull { it.name == name } ?: groups.firstOrNull { it.name.equals(name, true) }
+    }
 
-    suspend fun findPersistentServer(api: CloudApi, name: String): PersistentServer? =
-        api.persistentServer().findPersistentServerByName(name).await().orElse(null)
-            ?: api.persistentServer().allPersistentServers.await().firstOrNull { it.name.equals(name, true) }
+    suspend fun findPersistentServer(api: CloudApi, name: String): PersistentServer? {
+        val persistentServers = api.persistentServer().allPersistentServers.await()
+        return persistentServers.firstOrNull { it.name == name }
+            ?: persistentServers.firstOrNull { it.name.equals(name, true) }
+    }
 
     suspend fun findServer(api: CloudApi, name: String): Server? {
-        val persistentServer = findPersistentServer(api, name)
-        if (persistentServer != null) return findRunningServer(api, persistentServer)
-        val groupName = name.substringBeforeLast('-', "")
-        val numericalId = name.substringAfterLast('-').toIntOrNull() ?: return null
-        if (groupName.isBlank()) return null
-        val group = findGroup(api, groupName) ?: return null
-        return findServer(api, group, numericalId)
+        val identifier = name.lowercase()
+        val servers = api.server().allServers.await().filter { identifier in it.getIdentifiers() }
+        return servers.firstOrNull { !it.isStopped() } ?: servers.firstOrNull { it.isFromGroup }
     }
 
     suspend fun findServer(api: CloudApi, group: Group, numericalId: Int): Server? =
         api.server().findServerByNumericalId(group.name, numericalId).await().orElse(null)
 
     suspend fun findRunningServer(api: CloudApi, persistentServer: PersistentServer): Server? =
-        api.server().allServers.await().firstOrNull {
-            it.persistentServerId == persistentServer.persistentServerId && !it.isStopped()
-        }
+        api.server().getAllServers(ServerQuery.create().filterByPersistentServerId(persistentServer.persistentServerId))
+            .await()
+            .firstOrNull { !it.isStopped() }
 
     suspend fun findPlayer(api: CloudApi, name: String): CloudPlayer? =
         api.player().find(name).await().orElse(null)
@@ -84,14 +86,17 @@ object ApiUtils {
         else -> emptyList()
     }
 
-    suspend fun connect(player: CloudPlayer, target: Any, mode: ServerSelectionMode?): ConnectResult = when (target) {
-        is Group -> player.connectToGroup(target.name, mode ?: ServerSelectionMode.RANDOM).await()
-        is PersistentServer -> player.connectToPersistentServer(target.persistentServerId).await()
-        is Server -> player.connect(target.getDisplayName()).await()
-        else -> ConnectResult.SERVER_NOT_FOUND
+    suspend fun connect(player: CloudPlayer, target: Any, mode: ServerSelectionMode?): ConnectOutcome {
+        val connectTarget = when (target) {
+            is Group -> ConnectTarget.group(target, mode ?: ServerSelectionMode.RANDOM)
+            is PersistentServer -> ConnectTarget.persistentServer(target)
+            is Server -> ConnectTarget.server(target)
+            else -> return ConnectOutcome.of(ConnectStatus.TARGET_NOT_FOUND, null)
+        }
+        return player.connectTo(connectTarget).await()
     }
 
-    suspend fun connectAll(players: List<CloudPlayer>, target: Any, mode: ServerSelectionMode?): List<ConnectResult?> =
+    suspend fun connectAll(players: List<CloudPlayer>, target: Any, mode: ServerSelectionMode?): List<ConnectOutcome?> =
         coroutineScope {
             players.map { player -> async { runCatching { connect(player, target, mode) }.getOrNull() } }.awaitAll()
         }

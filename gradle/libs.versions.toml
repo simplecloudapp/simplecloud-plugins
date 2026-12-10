@@ -1,6 +1,6 @@
 [versions]
 # Kotlin
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 kotlinx-coroutines = "1.11.0"
 
 # Gradle Plugins
@@ -8,7 +8,7 @@ shadow = "9.6.1"
 minotaur = "2.10.0"
 blossom = "2.2.0"
 spotless = "8.12.0"
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 paperweight = "2.0.0-beta.24"
 protobuf = "0.10.1"
 
@@ -16,10 +16,10 @@ protobuf = "0.10.1"
 simplecloud-api = "feat-minestom-SNAPSHOT"
 
 # Platforms
-velocity = "4.1.0-SNAPSHOT"
+velocity = "4.3.1"
 bungeecord = "1.21-R0.4"
 paper = "26.3.build.+"
-minestom = "26_3-SNAPSHOT"
+minestom = "2026.12.08a-26.4"
 
 # Platform Dependencies
 placeholderapi = "2.12.3"
@@ -35,8 +35,8 @@ slf4j = "2.0.20"
 jnats = "2.27.0"
 
 # Protobuf
-protoc = "4.36.2"
-protobuf-kotlin = "4.36.2"
+protoc = "4.37.0"
+protobuf-kotlin = "4.37.0"
 
 # Cloud Command
 cloud = "2.1.0"
