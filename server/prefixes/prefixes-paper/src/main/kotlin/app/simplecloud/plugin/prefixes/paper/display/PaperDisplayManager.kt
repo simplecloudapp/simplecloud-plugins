@@ -171,6 +171,7 @@ class PaperDisplayManager(
 
     private fun updateTeam(player: Player, viewer: Player, team: PaperPlayerTeam?) {
         teams.compute(ViewerKey(player.uniqueId, viewer.uniqueId)) { _, current ->
+            if (current != null && team != null && current.hasSameDisplay(team)) return@compute current
             if (current != null) send(viewer, ClientboundSetPlayerTeamPacket.createRemovePacket(current))
             if (team != null) send(viewer, ClientboundSetPlayerTeamPacket.createAddOrModifyPacket(team, true))
             team
