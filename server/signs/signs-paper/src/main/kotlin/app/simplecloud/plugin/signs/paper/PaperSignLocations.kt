@@ -13,4 +13,12 @@ object PaperSignLocations {
         val world = Bukkit.getWorld(location.world) ?: return null
         return world.getBlockAt(location.x.toInt(), location.y.toInt(), location.z.toInt())
     }
+
+    fun loadedBlockAt(location: SignLocation): Block? {
+        val world = Bukkit.getWorld(location.world) ?: return null
+        val x = location.x.toInt()
+        val z = location.z.toInt()
+        if (!world.isChunkLoaded(x shr 4, z shr 4)) return null
+        return world.getBlockAt(x, location.y.toInt(), z)
+    }
 }

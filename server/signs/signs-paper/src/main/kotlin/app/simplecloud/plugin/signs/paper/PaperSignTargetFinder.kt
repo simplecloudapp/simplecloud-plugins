@@ -18,6 +18,12 @@ class PaperSignTargetFinder(private val plugin: JavaPlugin) : SignTargetFinder<P
         return CompletableFuture.supplyAsync({ findSign(player) }, executor).await()
     }
 
+    override fun teleportCommand(location: SignLocation): String {
+        val coordinates = "${location.x.toInt()} ${location.y.toInt()} ${location.z.toInt()}"
+        val world = plugin.server.getWorld(location.world) ?: return "/minecraft:tp @s $coordinates"
+        return "/minecraft:execute in ${world.key.asString()} run tp @s $coordinates"
+    }
+
     private fun findSign(player: Player): SignLocation? {
         val block = player.getTargetBlockExact(MAX_DISTANCE, FluidCollisionMode.NEVER) ?: return null
         if (!Tag.ALL_SIGNS.isTagged(block.type)) return null

@@ -17,7 +17,7 @@ class PaperSignRenderer(private val plugin: JavaPlugin) : SignRenderer {
     private val logger = LoggerFactory.getLogger(PaperSignRenderer::class.java)
 
     override fun render(location: SignLocation, sign: RenderedSign) {
-        val state = PaperSignLocations.blockAt(location)?.state as? Sign ?: return
+        val state = PaperSignLocations.loadedBlockAt(location)?.state as? Sign ?: return
         updateBehindBlock(state, sign.behindBlock)
         writeLines(state, sign.lines, sign.glowingText)
     }

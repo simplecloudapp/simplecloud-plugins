@@ -143,7 +143,7 @@ class SignCommand<C : CloudSender>(
         val hover = HoverEvent.showText(config.msg(config.command.list.teleportHover))
         return TagResolver.resolver(
             tags("world" to location.world, "x" to x, "y" to y, "z" to z),
-            Placeholder.styling("teleport", ClickEvent.runCommand("/minecraft:tp @s $x $y $z"), hover),
+            Placeholder.styling("teleport", ClickEvent.runCommand(targetFinder.teleportCommand(location)), hover),
         )
     }
 

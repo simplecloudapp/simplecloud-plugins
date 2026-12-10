@@ -2,6 +2,7 @@ package app.simplecloud.plugin.signs.shared
 
 import app.simplecloud.api.CloudApi
 import app.simplecloud.api.event.Subscription
+import app.simplecloud.api.player.ConnectTarget
 import app.simplecloud.api.server.Server
 import app.simplecloud.api.server.ServerQuery
 import app.simplecloud.api.server.ServerState
@@ -22,8 +23,10 @@ import kotlinx.coroutines.future.await
 import org.slf4j.LoggerFactory
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 class SignManager(
     val api: CloudApi,
@@ -48,13 +51,16 @@ class SignManager(
     private val failedTargets = ConcurrentHashMap.newKeySet<String>()
     private val assigned = ConcurrentHashMap<SignLocation, Server>()
     private val rendered = ConcurrentHashMap<SignLocation, RenderedSign>()
+    private val renderInputs = ConcurrentHashMap<SignLocation, SignInput>()
+    private val sortedLayouts = AtomicReference<List<LayoutConfig>>(emptyList())
+    private val connecting = ConcurrentHashMap.newKeySet<UUID>()
     private val lastRedraw = AtomicLong()
     private val refreshRequests = Channel<Unit>(Channel.CONFLATED)
     private val subscriptions = mutableListOf<Subscription>()
 
     fun start() {
         locations.load()
-        layouts.load()
+        loadLayouts()
         logger.info("Loaded {} sign layouts", layouts.findAll().size)
 
         ConfigWatcher(dataDirectory) { reload() }.start(scope)
@@ -77,7 +83,13 @@ class SignManager(
     fun reload() {
         messages.reload()
         locations.load()
+        loadLayouts()
+        renderInputs.clear()
+    }
+
+    private fun loadLayouts() {
         layouts.load()
+        sortedLayouts.set(layouts.findAll().sortedByDescending { it.priority })
     }
 
     fun tick() {
@@ -99,8 +111,21 @@ class SignManager(
 
     fun serverAt(location: SignLocation): Server? = assigned[location]
 
-    fun proxyName(server: Server): String =
-        ServerNames.proxyName(server, findLayout(server)?.serverName ?: LayoutConfig().serverName)
+    fun connect(playerId: UUID, server: Server) {
+        if (server.state != ServerState.AVAILABLE && server.state != ServerState.INGAME) return
+        if (!connecting.add(playerId)) return
+        scope.launch {
+            try {
+                val outcome = api.player().connectTo(playerId, ConnectTarget.server(server)).await()
+                if (!outcome.isConnected) {
+                    logger.warn("Could not connect {} to {}: {}", playerId, ServerNames.displayName(server), outcome.status())
+                }
+                delay(CONNECT_COOLDOWN)
+            } finally {
+                connecting.remove(playerId)
+            }
+        }
+    }
 
     fun registerForGroup(group: String, location: SignLocation) {
         locations.addToGroup(group, location)
@@ -124,28 +149,40 @@ class SignManager(
     private fun forget(location: SignLocation) {
         assigned.remove(location)
         rendered.remove(location)
+        renderInputs.remove(location)
         renderer.clear(location)
     }
 
     private fun subscribeToServerEvents() {
         try {
             val events = api.event().server()
-            subscriptions += events.onStarted { onServerEvent() }
-            subscriptions += events.onStopped { onServerEvent() }
-            subscriptions += events.onStateChanged { onServerEvent() }
-            subscriptions += events.onDeleted { onServerEvent() }
-            subscriptions += events.onUpdated { onServerEvent() }
+            subscriptions += events.onStarted { event -> onServerEvent { event.server } }
+            subscriptions += events.onStopped { event -> onServerEvent { event.server } }
+            subscriptions += events.onStateChanged { event -> onServerEvent { event.server } }
+            subscriptions += events.onDeleted { event -> onServerEvent { event.server } }
+            subscriptions += events.onUpdated { event -> onServerEvent { event.server } }
         } catch (e: Exception) {
             logger.warn("Failed to subscribe to server events, signs only update every second", e)
         }
     }
 
-    private fun onServerEvent() {
+    private fun onServerEvent(server: () -> Server) {
+        if (!isSignTarget(server)) return
         refreshRequests.trySend(Unit)
         scope.launch {
             delay(EVENT_RECHECK_DELAY)
             refreshRequests.trySend(Unit)
         }
+    }
+
+    private fun isSignTarget(server: () -> Server): Boolean {
+        val eventServer = try {
+            server()
+        } catch (_: IllegalStateException) {
+            return true
+        }
+        val target = eventServer.group?.name ?: eventServer.persistentServer?.name ?: return true
+        return locations.findAll().any { config -> config.identifier().equals(target, true) }
     }
 
     private suspend fun refreshServers() {
@@ -191,6 +228,7 @@ class SignManager(
         val registered = configs.flatMap { it.locations }.toSet()
         assigned.keys.retainAll(registered)
         rendered.keys.retainAll(registered)
+        renderInputs.keys.retainAll(registered)
         configs.forEach { updateSigns(it, servers[it.identifier()].orEmpty()) }
     }
 
@@ -225,10 +263,15 @@ class SignManager(
         if (layout.frames.isEmpty()) return
 
         val frameIndex = System.currentTimeMillis() / layout.frameUpdateInterval.coerceAtLeast(1) % layout.frames.size
-        val frame = layout.frames[frameIndex.toInt()]
+        val lines = layout.frames[frameIndex.toInt()].lines.take(MAX_LINES)
+        val input = SignInput(lines, SignPlaceholders.values(server, target), server?.properties.orEmpty(), layout)
+        val animated = lines.any { line -> line.contains("<shine", ignoreCase = true) }
+        if (!animated && rendered.containsKey(location) && renderInputs.put(location, input) == input) return
+        renderInputs[location] = input
+
         val placeholders = SignPlaceholders.of(server, target)
         val sign = RenderedSign(
-            frame.lines.take(MAX_LINES).map { miniMessage.deserialize(it, placeholders, messages.get().tags) },
+            lines.map { miniMessage.deserialize(it, placeholders, messages.get().tags) },
             layout.behindBlock,
             layout.glowingText,
         )
@@ -239,8 +282,7 @@ class SignManager(
 
     private fun findLayout(server: Server?): LayoutConfig? {
         val serverName = ServerNames.displayName(server)
-        return layouts.findAll()
-            .sortedByDescending { it.priority }
+        return sortedLayouts.get()
             .firstOrNull { it.appliesTo(server) && it.ruleMatches(server) && it.nameMatches(serverName) }
     }
 
@@ -250,6 +292,7 @@ class SignManager(
         private const val MIN_REFRESH_GAP = 250L
         private const val EVENT_RECHECK_DELAY = 500L
         private const val MAX_LINES = 4
+        private const val CONNECT_COOLDOWN = 1000L
 
         private val STOPPED_STATES = setOf(ServerState.STOPPING, ServerState.CLEANUP, ServerState.STOPPED)
 
