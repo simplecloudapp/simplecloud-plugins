@@ -52,7 +52,7 @@ command:
   help:
     title: '<prefix> <info>Cloud commands  <separator>/cloud'
     section-title: '<prefix> <info>Cloud <section> commands  <separator>/cloud <section>'
-    section: '<separator>•</separator> <interactive><section></interactive> <muted><description>'
+    section: '   <interactive><section></interactive> <muted><description>'
     section-hover: '<highlight><description><br><br><interactive>Click to open /cloud <section>'
     # Shown in the overview, keyed by the section.
     sections:
@@ -60,6 +60,7 @@ command:
       'server': 'Manage running servers'
       'ps': 'Manage persistent servers'
       'player': 'Manage online players'
+      'broadcast': 'Send a message to many players'
       'info': 'Show the network stats'
     entry: '   <interactive><subcommand></interactive> <muted><arguments>'
     hover: '<highlight><description><br><muted>Usage: <highlight><usage><br><br><interactive>Click to type this command'
@@ -77,22 +78,33 @@ command:
       'group queue <group> clear': 'Clear the start queue of a group'
       'group enable <group>': 'Enable a group so it starts servers'
       'group disable <group>': 'Disable a group and stop its servers'
+      'group workflow <group> <workflow>': 'Run a workflow on all servers of a group'
       'server list [group] [page]': 'List the running servers'
       'server info <server>': 'Show a server'
       'server start <group>': 'Start a new server'
       'server stop <server>': 'Stop a server'
       'server command <server> <command>': 'Run a console command on a server'
+      'server workflow <server> <workflow>': 'Run a workflow on a server'
       'ps list': 'List all persistent servers'
       'ps info <name>': 'Show a persistent server'
       'ps enable <name>': 'Enable and start a persistent server'
       'ps disable <name>': 'Disable and stop a persistent server'
       'player list [<group|ps|server> <target>] [page]': 'List the online players'
       'player info <player>': 'Show a player'
+      'player sessions <player> [page]': 'Show the sessions of a player'
+      'player profiles <player> [page]': 'Show the name history of a player'
+      'player properties <player>': 'Show the properties of a player'
+      'player properties <player> set <key> <value>': 'Set a property of a player'
+      'player properties <player> delete <key>': 'Delete a property of a player'
       'player send <player> <group|ps|server> <target> [mode]': 'Send a player to a target'
       'player sendall <group|ps|server> <target> [mode]': 'Send all players to a target'
       'player sendfrom <source> <group|ps|server> <target> [mode]': 'Move the players of a source'
       'player message <player> <message>': 'Send a player a message'
       'player kick <player> [reason]': 'Kick a player from the network'
+      'broadcast all <message>': 'Send a message to all players'
+      'broadcast group <group> <message>': 'Send a message to the players of a group'
+      'broadcast ps <name> <message>': 'Send a message to the players of a persistent server'
+      'broadcast server <server> <message>': 'Send a message to the players of a server'
       'info': 'Show the network stats'
 
   # Shown below lists with more than one page
@@ -150,6 +162,10 @@ command:
       disabled: '<prefix> <success>Disabled group <group>, its servers are stopping.'
       already-enabled: '<prefix> <warning>Group <group> is already enabled.'
       already-disabled: '<prefix> <warning>Group <group> is already disabled.'
+    # /cloud group workflow <group> <workflow>
+    workflow:
+      success: '<prefix> <success>Ran workflow <highlight><workflow></highlight> on <count>/<total> servers of group <group>.'
+      failed: '<separator>•</separator> <highlight><server></highlight> <separator>(</separator><error><reason></error><separator>)</separator>'
     error:
       not-found: '<prefix> <error>Group <group> was not found.'
       already-empty: '<prefix> <warning>Group <group> has no running servers.'
@@ -177,6 +193,10 @@ command:
       restarting: '<prefix> <info>Sent the stop request for server <server>. It starts again because it is enabled, use <highlight>/cloud ps disable <server></highlight> to keep it offline.'
     command:
       success: '<prefix> <success>Sent <highlight><command></highlight> to server <server>.'
+    # /cloud server workflow <server> <workflow>
+    workflow:
+      success: '<prefix> <success>Ran workflow <highlight><workflow></highlight> on server <server>.'
+      failed: '<prefix> <error>Workflow <highlight><workflow></highlight> failed on server <server> because <reason>.'
     error:
       not-found: '<prefix> <error>Server <server> was not found.'
       already-stopping: '<prefix> <warning>Server <server> is already stopping.'
@@ -211,6 +231,24 @@ command:
     info:
       title: '<prefix> <info>Player <white><head:<playername>:true></white> <displayname>'
       entry: '<separator>•</separator> <muted><key><separator>:</separator> <highlight><value>'
+    # /cloud player sessions <player> [page]
+    sessions:
+      title: '<prefix> <info>Sessions of <white><head:<playername>:true></white> <displayname>'
+      entry: '<separator>•</separator> <highlight><date> <separator>(</separator><muted><value></muted><separator>)</separator>'
+      empty: '<prefix> <warning>Player <playername> has no sessions.'
+    # /cloud player profiles <player> [page]
+    profiles:
+      title: '<prefix> <info>Profiles of <white><head:<playername>:true></white> <displayname>'
+      entry: '<separator>•</separator> <highlight><name> <separator>(</separator><muted>since <date></muted><separator>)</separator>'
+      empty: '<prefix> <warning>Player <playername> has no profiles.'
+    # /cloud player properties <player> [set|delete]
+    properties:
+      title: '<prefix> <info>Properties of <white><head:<playername>:true></white> <displayname> <separator>(</separator><muted><count></muted><separator>)</separator>'
+      entry: '<separator>•</separator> <muted><key><separator>:</separator> <highlight><value>'
+      empty: '<prefix> <warning>Player <playername> has no properties.'
+      set: '<prefix> <success>Set <highlight><key></highlight> of <playername> to <highlight><value></highlight>.'
+      deleted: '<prefix> <success>Deleted <highlight><key></highlight> of <playername>.'
+      not-found: '<prefix> <warning>Player <playername> has no property <highlight><key></highlight>.'
     send:
       success: '<prefix> <success>Sent <white><head:<playername>:true></white> <displayname> to <target>.'
       success-all: '<prefix> <success>Sent <count> players to <target>.'
@@ -231,6 +269,11 @@ command:
       all-on-target: '<prefix> <warning>All players are already on <target>.'
       no-source-players: '<prefix> <warning>No players are on <source>.'
       message-empty: '<prefix> <error>Write a message for <playername>.'
+
+  # /cloud broadcast ...
+  broadcast:
+    success: '<prefix> <success>Sent your message to <target>.'
+    message-empty: '<prefix> <error>Write a message to broadcast.'
 
   # /cloud info
   info:

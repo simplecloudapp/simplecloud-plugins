@@ -1,6 +1,5 @@
 package app.simplecloud.plugin.command.shared.config
 
-import app.simplecloud.plugin.command.shared.utilities.ConfigVersion
 import app.simplecloud.core.shared.command.HelpMessages
 import app.simplecloud.core.shared.command.PageMessages
 import app.simplecloud.core.shared.config.VersionedConfig
@@ -8,6 +7,7 @@ import app.simplecloud.core.shared.config.command.AbstractCommandMessageConfig
 import app.simplecloud.core.shared.config.command.AbstractCommandMessages
 import app.simplecloud.core.shared.config.command.CommandExceptionMessages
 import app.simplecloud.core.shared.config.message.MessagePalette
+import app.simplecloud.plugin.command.shared.utilities.ConfigVersion
 import org.spongepowered.configurate.objectmapping.ConfigSerializable
 
 @ConfigSerializable
@@ -35,6 +35,7 @@ data class CommandSection(
     val server: ServerSection = ServerSection(),
     val player: PlayerSection = PlayerSection(),
     val persistentServer: PersistentServerSection = PersistentServerSection(),
+    val broadcast: BroadcastSection = BroadcastSection(),
     val info: InfoSection = InfoSection(),
     override val exception: CommandExceptionMessages = CommandExceptionMessages(),
 ) : AbstractCommandMessages
@@ -43,13 +44,14 @@ data class CommandSection(
 data class HelpSection(
     val title: String = "<prefix> <info>Cloud commands  <separator>/cloud",
     val sectionTitle: String = "<prefix> <info>Cloud <section> commands  <separator>/cloud <section>",
-    val section: String = "<separator>•</separator> <interactive><section></interactive> <muted><description>",
+    val section: String = "   <interactive><section></interactive> <muted><description>",
     val sectionHover: String = "<highlight><description><br><br><interactive>Click to open /cloud <section>",
     val sections: Map<String, String> = mapOf(
         "group" to "Manage groups and their servers",
         "server" to "Manage running servers",
         "ps" to "Manage persistent servers",
         "player" to "Manage online players",
+        "broadcast" to "Send a message to many players",
         "info" to "Show the network stats",
     ),
     override val entry: String = HelpMessages.ENTRY,
@@ -67,22 +69,33 @@ data class HelpSection(
         "group queue <group> clear" to "Clear the start queue of a group",
         "group enable <group>" to "Enable a group so it starts servers",
         "group disable <group>" to "Disable a group and stop its servers",
+        "group workflow <group> <workflow>" to "Run a workflow on all servers of a group",
         "server list [group] [page]" to "List the running servers",
         "server info <server>" to "Show a server",
         "server start <group>" to "Start a new server",
         "server stop <server>" to "Stop a server",
         "server command <server> <command>" to "Run a console command on a server",
+        "server workflow <server> <workflow>" to "Run a workflow on a server",
         "ps list" to "List all persistent servers",
         "ps info <name>" to "Show a persistent server",
         "ps enable <name>" to "Enable and start a persistent server",
         "ps disable <name>" to "Disable and stop a persistent server",
         "player list [<group|ps|server> <target>] [page]" to "List the online players",
         "player info <player>" to "Show a player",
+        "player sessions <player> [page]" to "Show the sessions of a player",
+        "player profiles <player> [page]" to "Show the name history of a player",
+        "player properties <player>" to "Show the properties of a player",
+        "player properties <player> set <key> <value>" to "Set a property of a player",
+        "player properties <player> delete <key>" to "Delete a property of a player",
         "player send <player> <group|ps|server> <target> [mode]" to "Send a player to a target",
         "player sendall <group|ps|server> <target> [mode]" to "Send all players to a target",
         "player sendfrom <source> <group|ps|server> <target> [mode]" to "Move the players of a source",
         "player message <player> <message>" to "Send a player a message",
         "player kick <player> [reason]" to "Kick a player from the network",
+        "broadcast all <message>" to "Send a message to all players",
+        "broadcast group <group> <message>" to "Send a message to the players of a group",
+        "broadcast ps <name> <message>" to "Send a message to the players of a persistent server",
+        "broadcast server <server> <message>" to "Send a message to the players of a server",
         "info" to "Show the network stats",
     ),
 ) : HelpMessages
@@ -109,6 +122,7 @@ data class GroupSection(
     val rollout: GroupRolloutSection = GroupRolloutSection(),
     val queue: GroupQueueSection = GroupQueueSection(),
     val activation: GroupActivationSection = GroupActivationSection(),
+    val workflow: GroupWorkflowSection = GroupWorkflowSection(),
     val error: GroupErrorSection = GroupErrorSection(),
 )
 
@@ -169,6 +183,12 @@ data class GroupActivationSection(
 )
 
 @ConfigSerializable
+data class GroupWorkflowSection(
+    val success: String = "<prefix> <success>Ran workflow <highlight><workflow></highlight> on <count>/<total> servers of group <group>.",
+    val failed: String = "<separator>•</separator> <highlight><server></highlight> <separator>(</separator><error><reason></error><separator>)</separator>",
+)
+
+@ConfigSerializable
 data class GroupQueueSection(
     val title: String = "<prefix> <info>Start queue of group <group> <separator>(</separator><muted><count></muted><separator>)</separator>",
     val entry: String = "<separator>•</separator> <muted><key><separator>:</separator> <highlight><value>",
@@ -200,6 +220,7 @@ data class ServerSection(
     val start: ServerStartSection = ServerStartSection(),
     val stop: ServerStopSection = ServerStopSection(),
     val command: ServerCommandSection = ServerCommandSection(),
+    val workflow: ServerWorkflowSection = ServerWorkflowSection(),
     val error: ServerErrorSection = ServerErrorSection(),
 )
 
@@ -230,6 +251,12 @@ data class ServerStopSection(
 @ConfigSerializable
 data class ServerCommandSection(
     val success: String = "<prefix> <success>Sent <highlight><command></highlight> to server <server>.",
+)
+
+@ConfigSerializable
+data class ServerWorkflowSection(
+    val success: String = "<prefix> <success>Ran workflow <highlight><workflow></highlight> on server <server>.",
+    val failed: String = "<prefix> <error>Workflow <highlight><workflow></highlight> failed on server <server> because <reason>.",
 )
 
 @ConfigSerializable
@@ -278,6 +305,9 @@ data class PersistentServerErrorSection(
 data class PlayerSection(
     val list: PlayerListSection = PlayerListSection(),
     val info: PlayerInfoSection = PlayerInfoSection(),
+    val sessions: PlayerSessionsSection = PlayerSessionsSection(),
+    val profiles: PlayerProfilesSection = PlayerProfilesSection(),
+    val properties: PlayerPropertiesSection = PlayerPropertiesSection(),
     val send: PlayerSendSection = PlayerSendSection(),
     val message: PlayerMessageSection = PlayerMessageSection(),
     val kick: PlayerKickSection = PlayerKickSection(),
@@ -295,6 +325,30 @@ data class PlayerListSection(
 data class PlayerInfoSection(
     val title: String = "<prefix> <info>Player <white><head:<playername>:true></white> <displayname>",
     val entry: String = "<separator>•</separator> <muted><key><separator>:</separator> <highlight><value>",
+)
+
+@ConfigSerializable
+data class PlayerSessionsSection(
+    val title: String = "<prefix> <info>Sessions of <white><head:<playername>:true></white> <displayname>",
+    val entry: String = "<separator>•</separator> <highlight><date> <separator>(</separator><muted><value></muted><separator>)</separator>",
+    val empty: String = "<prefix> <warning>Player <playername> has no sessions.",
+)
+
+@ConfigSerializable
+data class PlayerProfilesSection(
+    val title: String = "<prefix> <info>Profiles of <white><head:<playername>:true></white> <displayname>",
+    val entry: String = "<separator>•</separator> <highlight><name> <separator>(</separator><muted>since <date></muted><separator>)</separator>",
+    val empty: String = "<prefix> <warning>Player <playername> has no profiles.",
+)
+
+@ConfigSerializable
+data class PlayerPropertiesSection(
+    val title: String = "<prefix> <info>Properties of <white><head:<playername>:true></white> <displayname> <separator>(</separator><muted><count></muted><separator>)</separator>",
+    val entry: String = "<separator>•</separator> <muted><key><separator>:</separator> <highlight><value>",
+    val empty: String = "<prefix> <warning>Player <playername> has no properties.",
+    val set: String = "<prefix> <success>Set <highlight><key></highlight> of <playername> to <highlight><value></highlight>.",
+    val deleted: String = "<prefix> <success>Deleted <highlight><key></highlight> of <playername>.",
+    val notFound: String = "<prefix> <warning>Player <playername> has no property <highlight><key></highlight>.",
 )
 
 @ConfigSerializable
@@ -327,6 +381,12 @@ data class PlayerErrorSection(
     val allOnTarget: String = "<prefix> <warning>All players are already on <target>.",
     val noSourcePlayers: String = "<prefix> <warning>No players are on <source>.",
     val messageEmpty: String = "<prefix> <error>Write a message for <playername>.",
+)
+
+@ConfigSerializable
+data class BroadcastSection(
+    val success: String = "<prefix> <success>Sent your message to <target>.",
+    val messageEmpty: String = "<prefix> <error>Write a message to broadcast.",
 )
 
 @ConfigSerializable

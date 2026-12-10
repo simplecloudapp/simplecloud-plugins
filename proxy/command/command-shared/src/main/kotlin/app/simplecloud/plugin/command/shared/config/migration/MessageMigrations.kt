@@ -1,13 +1,14 @@
 package app.simplecloud.plugin.command.shared.config.migration
 
-import app.simplecloud.plugin.command.shared.config.HelpSection
-import app.simplecloud.plugin.command.shared.utilities.ConfigVersion
 import app.simplecloud.core.shared.config.migration.ConfigMigration
 import app.simplecloud.core.shared.config.migration.ConfigMigrations
+import app.simplecloud.plugin.command.shared.config.HelpSection
+import app.simplecloud.plugin.command.shared.utilities.ConfigVersion
 
 object MessageMigrations : ConfigMigrations(ConfigVersion.VERSION) {
 
     private const val DESCRIPTIONS = "command.help.descriptions"
+    private const val SECTIONS = "command.help.sections"
 
     override val migrations: List<ConfigMigration> = listOf(
         rename(2, "$DESCRIPTIONS.group stop <group> [id]", "group stop <group> [ids]"),
@@ -21,6 +22,12 @@ object MessageMigrations : ConfigMigrations(ConfigVersion.VERSION) {
         action(2, DESCRIPTIONS) { _, node ->
             HelpSection().descriptions.forEach { (usage, description) ->
                 if (node.node(usage).virtual()) node.node(usage).set(description)
+            }
+            null
+        },
+        action(2, SECTIONS) { _, node ->
+            HelpSection().sections.forEach { (section, description) ->
+                if (node.node(section).virtual()) node.node(section).set(description)
             }
             null
         },

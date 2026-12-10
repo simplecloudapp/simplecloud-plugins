@@ -1,9 +1,9 @@
 package app.simplecloud.plugin.command.shared.config.migration
 
+import app.simplecloud.core.shared.config.YamlFileConfigurator
 import app.simplecloud.plugin.command.shared.config.HelpSection
 import app.simplecloud.plugin.command.shared.config.MessageConfig
 import app.simplecloud.plugin.command.shared.config.UsageSection
-import app.simplecloud.core.shared.config.YamlFileConfigurator
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.*

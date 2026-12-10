@@ -3,17 +3,18 @@ package app.simplecloud.plugin.command.shared.command.commands
 import app.simplecloud.api.CloudApi
 import app.simplecloud.api.group.Group
 import app.simplecloud.api.player.CloudPlayer
-import app.simplecloud.api.player.CloudPlayer.ConnectResult
+import app.simplecloud.api.player.ConnectOutcome
+import app.simplecloud.api.player.ConnectStatus
 import app.simplecloud.api.player.ServerSelectionMode
 import app.simplecloud.api.server.Server
 import app.simplecloud.core.shared.adventure.miniMessage
 import app.simplecloud.core.shared.adventure.tags
 import app.simplecloud.core.shared.command.CloudSender
 import app.simplecloud.core.shared.command.CloudSuggestions
-import app.simplecloud.core.shared.command.ListPage
 import app.simplecloud.core.shared.command.CloudSuggestions.TARGET_TYPE_GROUP
 import app.simplecloud.core.shared.command.CloudSuggestions.TARGET_TYPE_PERSISTENT_SERVER
 import app.simplecloud.core.shared.command.CloudSuggestions.TARGET_TYPE_SERVER
+import app.simplecloud.core.shared.command.ListPage
 import app.simplecloud.core.shared.controller.ApiUtils
 import app.simplecloud.core.shared.controller.getIdentifiers
 import app.simplecloud.core.shared.controller.isRunning
@@ -134,8 +135,8 @@ class PlayerCommand<C : CloudSender>(
                         "Display name" to player.displayName,
                         "Online" to formatter.yesNo(player.isOnline),
                         "Online time" to player.onlineTimeSeconds.seconds,
-                        "First seen" to formatter.date(player.firstSeen),
-                        "Last seen" to if (player.isOnline) "Now" else formatter.date(player.lastSeen),
+                        "First seen" to formatter.date(player.firstSeen()),
+                        "Last seen" to if (player.isOnline) "Now" else formatter.date(player.lastSeen()),
                     )
                     val onlineEntries = if (!player.isOnline) {
                         emptyList()
@@ -194,22 +195,22 @@ class PlayerCommand<C : CloudSender>(
         )
     }
 
-    private fun sendConnectResult(sender: C, player: CloudPlayer, targetName: String, result: ConnectResult) {
+    private fun sendConnectResult(sender: C, player: CloudPlayer, targetName: String, result: ConnectOutcome) {
         val messages = plugin.config
         val playerTags = tags(
             "playername" to player.name,
             "displayname" to player.displayName,
             "target" to targetName,
         )
-        val message = when (result) {
-            ConnectResult.SUCCESS -> messages.msg(messages.command.player.send.success, playerTags)
+        val message = when (result.status()) {
+            ConnectStatus.SUCCESS -> messages.msg(messages.command.player.send.success, playerTags)
 
-            ConnectResult.ALREADY_CONNECTED -> messages.msg(messages.command.player.error.sameTarget, playerTags)
+            ConnectStatus.ALREADY_CONNECTED -> messages.msg(messages.command.player.error.sameTarget, playerTags)
 
-            ConnectResult.SERVER_NOT_FOUND ->
+            ConnectStatus.NO_SERVER_AVAILABLE, ConnectStatus.SERVER_NOT_REGISTERED, ConnectStatus.TARGET_NOT_FOUND ->
                 messages.msg(messages.command.player.error.targetNotFound, tags("target" to targetName))
 
-            ConnectResult.PLAYER_NOT_FOUND ->
+            ConnectStatus.PLAYER_NOT_ONLINE ->
                 messages.msg(messages.command.player.error.notOnline, tags("playername" to player.name))
 
             else -> messages.msg(messages.command.player.error.sendFailed, playerTags)
@@ -288,13 +289,15 @@ class PlayerCommand<C : CloudSender>(
         sendConnectResults(sender, results, ApiUtils.getTargetName(target), messages.command.player.send.successFromServer, source)
     }
 
-    private fun sendConnectResults(sender: C, results: List<ConnectResult?>, targetName: String, success: String, source: String) {
+    private fun sendConnectResults(sender: C, results: List<ConnectOutcome?>, targetName: String, success: String, source: String) {
         val messages = plugin.config
-        val sent = results.count { it == ConnectResult.SUCCESS }
+        val sent = results.count { it?.status() == ConnectStatus.SUCCESS }
         val message = when {
             sent > 0 -> messages.msg(success, tags("count" to sent, "source" to source, "target" to targetName))
-            results.all { it == ConnectResult.ALREADY_CONNECTED } ->
+
+            results.all { it?.status() == ConnectStatus.ALREADY_CONNECTED } ->
                 messages.msg(messages.command.player.error.allOnTarget, tags("target" to targetName))
+
             else -> messages.msg(messages.command.player.error.sendAllFailed, tags("target" to targetName))
         }
         sender.sendMessage(message)

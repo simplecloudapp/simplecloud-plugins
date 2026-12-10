@@ -5,7 +5,13 @@ import app.simplecloud.core.shared.command.CloudSender
 import app.simplecloud.core.shared.command.CommandExceptionHandler
 import app.simplecloud.core.shared.command.HelpPage
 import app.simplecloud.plugin.command.shared.CommandPlugin
-import app.simplecloud.plugin.command.shared.command.commands.*
+import app.simplecloud.plugin.command.shared.command.commands.BroadcastCommand
+import app.simplecloud.plugin.command.shared.command.commands.GroupCommand
+import app.simplecloud.plugin.command.shared.command.commands.InfoCommand
+import app.simplecloud.plugin.command.shared.command.commands.PersistentServerCommand
+import app.simplecloud.plugin.command.shared.command.commands.PlayerCommand
+import app.simplecloud.plugin.command.shared.command.commands.PlayerDataCommand
+import app.simplecloud.plugin.command.shared.command.commands.ServerCommand
 import app.simplecloud.plugin.command.shared.utilities.CommandPermissions
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.event.HoverEvent
@@ -30,22 +36,33 @@ class CloudCommand<C : CloudSender>(
         "group queue <group> clear" to CommandPermissions.GROUP_QUEUE,
         "group enable <group>" to CommandPermissions.GROUP_ENABLE,
         "group disable <group>" to CommandPermissions.GROUP_DISABLE,
+        "group workflow <group> <workflow>" to CommandPermissions.GROUP_WORKFLOW,
         "server list [group] [page]" to CommandPermissions.SERVER_LIST,
         "server info <server>" to CommandPermissions.SERVER_INFO,
         "server start <group>" to CommandPermissions.SERVER_START,
         "server stop <server>" to CommandPermissions.SERVER_STOP,
         "server command <server> <command>" to CommandPermissions.SERVER_COMMAND,
+        "server workflow <server> <workflow>" to CommandPermissions.SERVER_WORKFLOW,
         "ps list" to CommandPermissions.PERSISTENT_SERVER_LIST,
         "ps info <name>" to CommandPermissions.PERSISTENT_SERVER_INFO,
         "ps enable <name>" to CommandPermissions.PERSISTENT_SERVER_ENABLE,
         "ps disable <name>" to CommandPermissions.PERSISTENT_SERVER_DISABLE,
         "player list [<group|ps|server> <target>] [page]" to CommandPermissions.PLAYER_LIST,
         "player info <player>" to CommandPermissions.PLAYER_INFO,
+        "player sessions <player> [page]" to CommandPermissions.PLAYER_INFO,
+        "player profiles <player> [page]" to CommandPermissions.PLAYER_INFO,
+        "player properties <player>" to CommandPermissions.PLAYER_PROPERTIES,
+        "player properties <player> set <key> <value>" to CommandPermissions.PLAYER_PROPERTIES,
+        "player properties <player> delete <key>" to CommandPermissions.PLAYER_PROPERTIES,
         "player send <player> <group|ps|server> <target> [mode]" to CommandPermissions.PLAYER_SEND,
         "player sendall <group|ps|server> <target> [mode]" to CommandPermissions.PLAYER_SEND,
         "player sendfrom <source> <group|ps|server> <target> [mode]" to CommandPermissions.PLAYER_SEND,
         "player message <player> <message>" to CommandPermissions.PLAYER_MESSAGE,
         "player kick <player> [reason]" to CommandPermissions.PLAYER_KICK,
+        "broadcast all <message>" to CommandPermissions.BROADCAST,
+        "broadcast group <group> <message>" to CommandPermissions.BROADCAST,
+        "broadcast ps <name> <message>" to CommandPermissions.BROADCAST,
+        "broadcast server <server> <message>" to CommandPermissions.BROADCAST,
         "info" to CommandPermissions.INFO,
     )
 
@@ -63,7 +80,7 @@ class CloudCommand<C : CloudSender>(
                 .permission(Permission.permission(CommandPermissions.ROOT))
                 .build(),
         )
-        listOf("group", "server", "player", "ps").forEach { section ->
+        listOf("group", "server", "player", "ps", "broadcast").forEach { section ->
             manager.command(
                 manager.commandBuilder("cloud", "sc", "simplecloud")
                     .literal(section)
@@ -75,7 +92,9 @@ class CloudCommand<C : CloudSender>(
         GroupCommand(api, plugin, manager).register()
         ServerCommand(api, plugin, manager).register()
         PlayerCommand(api, plugin, manager).register()
+        PlayerDataCommand(api, plugin, manager).register()
         PersistentServerCommand(api, plugin, manager).register()
+        BroadcastCommand(api, plugin, manager).register()
         InfoCommand(api, plugin, manager).register()
         CommandExceptionHandler(manager, plugin.configuration).register()
     }

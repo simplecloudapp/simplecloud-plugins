@@ -2,8 +2,6 @@ package app.simplecloud.plugin.command.shared.command.commands
 
 import app.simplecloud.api.CloudApi
 import app.simplecloud.api.persistentserver.UpdatePersistentServerRequest
-import app.simplecloud.plugin.command.shared.CommandPlugin
-import app.simplecloud.plugin.command.shared.utilities.CommandPermissions
 import app.simplecloud.core.shared.adventure.tags
 import app.simplecloud.core.shared.command.CloudSender
 import app.simplecloud.core.shared.command.CloudSuggestions
@@ -11,6 +9,8 @@ import app.simplecloud.core.shared.controller.ApiUtils
 import app.simplecloud.core.shared.controller.isStopped
 import app.simplecloud.core.shared.pretty.PrettifyCase
 import app.simplecloud.core.shared.pretty.StringPrettifier
+import app.simplecloud.plugin.command.shared.CommandPlugin
+import app.simplecloud.plugin.command.shared.utilities.CommandPermissions
 import kotlinx.coroutines.future.*
 import org.incendo.cloud.CommandManager
 import org.incendo.cloud.kotlin.coroutines.extension.suspendingHandler
@@ -52,9 +52,12 @@ class PersistentServerCommand<C : CloudSender>(
                     persistentServers.sortedBy { it.name.lowercase() }.forEach { persistentServer ->
                         val server = runningServers[persistentServer.persistentServerId]
                         val value = when {
-                            server != null -> "${server.playerCount ?: 0}/${server.maxPlayers ?: formatter.empty}, " +
-                                StringPrettifier.prettify(server.state.name, PrettifyCase.SENTENCE)
+                            server != null ->
+                                "${formatter.players(server.playerCount, server.maxPlayers)}, " +
+                                    StringPrettifier.prettify(server.state.name, PrettifyCase.SENTENCE)
+
                             persistentServer.isActive() == false -> "Disabled"
+
                             else -> "Offline"
                         }
                         sender.sendMessage(
@@ -95,10 +98,10 @@ class PersistentServerCommand<C : CloudSender>(
                         "Active" to formatter.yesNo(persistentServer.isActive()),
                         "Priority" to (persistentServer.priority ?: formatter.empty),
                         "Tags" to persistentServer.tags.orEmpty().joinToString(", ").ifEmpty { formatter.empty },
-                        "Players" to "${persistentServer.playerCount}/${persistentServer.maxPlayers ?: formatter.empty}",
+                        "Players" to formatter.players(persistentServer.playerCount, persistentServer.maxPlayers),
                         "Memory" to formatter.memory(persistentServer.minMemory, persistentServer.maxMemory),
                         "Serverhost" to (persistentServer.serverhostId ?: formatter.empty),
-                        "Uptime" to if (server == null) formatter.empty else formatter.since(server.createdAt),
+                        "Uptime" to if (server == null) formatter.empty else formatter.since(server.createdAt()),
                     ).forEach { (key, value) ->
                         sender.sendMessage(messages.msg(messages.command.persistentServer.info.entry, tags("key" to key, "value" to value)))
                     }

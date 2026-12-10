@@ -1,16 +1,17 @@
 package app.simplecloud.plugin.command.shared.command.commands
 
 import app.simplecloud.api.CloudApi
-import app.simplecloud.plugin.command.shared.CommandPlugin
-import app.simplecloud.plugin.command.shared.utilities.CommandPermissions
 import app.simplecloud.core.shared.adventure.tags
 import app.simplecloud.core.shared.command.CloudSender
 import app.simplecloud.core.shared.pretty.PrettifyCase
 import app.simplecloud.core.shared.pretty.StringPrettifier
+import app.simplecloud.plugin.command.shared.CommandPlugin
+import app.simplecloud.plugin.command.shared.utilities.CommandPermissions
 import kotlinx.coroutines.future.*
 import org.incendo.cloud.CommandManager
 import org.incendo.cloud.kotlin.coroutines.extension.suspendingHandler
 import org.incendo.cloud.permission.Permission
+import java.util.Locale
 
 class InfoCommand<C : CloudSender>(
     private val api: CloudApi,
@@ -57,7 +58,7 @@ class InfoCommand<C : CloudSender>(
         )
     }
 
-    private fun percent(value: Double): String = "%.1f%%".format(value)
+    private fun percent(value: Double): String = "%.1f%%".format(Locale.getDefault(), value)
 
-    private fun gigabytes(megabytes: Double): String = "%.1f".format(megabytes / 1024.0)
+    private fun gigabytes(megabytes: Double): String = "%.1f".format(Locale.getDefault(), megabytes / 1024.0)
 }

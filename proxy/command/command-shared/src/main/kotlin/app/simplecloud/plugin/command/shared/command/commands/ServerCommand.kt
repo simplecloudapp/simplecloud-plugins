@@ -3,8 +3,6 @@ package app.simplecloud.plugin.command.shared.command.commands
 import app.simplecloud.api.CloudApi
 import app.simplecloud.api.group.Group
 import app.simplecloud.api.server.Server
-import app.simplecloud.plugin.command.shared.CommandPlugin
-import app.simplecloud.plugin.command.shared.utilities.CommandPermissions
 import app.simplecloud.core.shared.adventure.tags
 import app.simplecloud.core.shared.command.CloudSender
 import app.simplecloud.core.shared.command.CloudSuggestions
@@ -15,6 +13,8 @@ import app.simplecloud.core.shared.controller.isRunning
 import app.simplecloud.core.shared.controller.isStopped
 import app.simplecloud.core.shared.pretty.PrettifyCase
 import app.simplecloud.core.shared.pretty.StringPrettifier
+import app.simplecloud.plugin.command.shared.CommandPlugin
+import app.simplecloud.plugin.command.shared.utilities.CommandPermissions
 import kotlinx.coroutines.future.*
 import org.incendo.cloud.CommandManager
 import org.incendo.cloud.kotlin.coroutines.extension.suspendingHandler
@@ -22,6 +22,7 @@ import org.incendo.cloud.parser.standard.IntegerParser.integerParser
 import org.incendo.cloud.parser.standard.StringParser.StringMode
 import org.incendo.cloud.parser.standard.StringParser.stringParser
 import org.incendo.cloud.permission.Permission
+import java.util.Locale
 
 class ServerCommand<C : CloudSender>(
     private val api: CloudApi,
@@ -37,6 +38,7 @@ class ServerCommand<C : CloudSender>(
         registerStart()
         registerStop()
         registerCommand()
+        registerWorkflow()
     }
 
     private fun registerList() {
@@ -69,7 +71,7 @@ class ServerCommand<C : CloudSender>(
                     ListPage.entries(servers.sortedBy { it.getDisplayName().lowercase() }, page).forEach { server ->
                         val serverName = server.getDisplayName()
                         val state = StringPrettifier.prettify(server.state.name, PrettifyCase.SENTENCE)
-                        val value = "${server.playerCount ?: 0}/${server.maxPlayers ?: formatter.empty}, $state"
+                        val value = "${formatter.players(server.playerCount, server.maxPlayers)}, $state"
                         sender.sendMessage(messages.msg(messages.command.server.list.entry, tags("server" to serverName, "value" to value)))
                     }
                     if (pages > 1) {
@@ -94,18 +96,20 @@ class ServerCommand<C : CloudSender>(
                     val messages = plugin.config
                     val cpuUsage = server.cpuUsage
                     val memoryUsage = server.memoryUsage
+                    val heapUsage = server.heapUsage
                     val ip = server.ip
                     sender.sendMessage(messages.msg(messages.command.server.info.title, tags("server" to server.getDisplayName())))
                     listOf<Pair<String, Any?>>(
                         "State" to StringPrettifier.prettify(server.state.name, PrettifyCase.SENTENCE),
                         "Address" to if (ip == null) formatter.empty else "$ip:${server.port ?: formatter.empty}",
                         "Serverhost" to (server.serverhostId ?: formatter.empty),
-                        "Players" to "${server.playerCount ?: 0}/${server.maxPlayers ?: formatter.empty}",
+                        "Players" to formatter.players(server.playerCount, server.maxPlayers),
                         "Memory" to formatter.memory(server.minMemory, server.maxMemory),
-                        "Memory usage" to if (memoryUsage == null) formatter.empty else "%.0f MB".format(memoryUsage),
-                        "CPU usage" to if (cpuUsage == null) formatter.empty else "%.1f%%".format(cpuUsage),
-                        "Uptime" to formatter.since(server.createdAt),
-                        "Last activity" to formatter.date(server.lastActivity),
+                        "Memory usage" to if (memoryUsage == null) formatter.empty else "%.0f MB".format(Locale.getDefault(), memoryUsage),
+                        "Heap usage" to if (heapUsage == null) formatter.empty else "%.0f MB".format(Locale.getDefault(), heapUsage),
+                        "CPU usage" to if (cpuUsage == null) formatter.empty else "%.1f%%".format(Locale.getDefault(), cpuUsage),
+                        "Uptime" to formatter.since(server.createdAt()),
+                        "Last activity" to formatter.date(server.lastActivity()),
                         "Blueprint" to (server.blueprint?.name ?: formatter.empty),
                     ).forEach { (key, value) ->
                         sender.sendMessage(messages.msg(messages.command.server.info.entry, tags("key" to key, "value" to value)))
@@ -189,6 +193,36 @@ class ServerCommand<C : CloudSender>(
                     sender.sendMessage(messages.msg(messages.command.server.command.success, tags))
                 }
                 .permission(Permission.permission(CommandPermissions.SERVER_COMMAND))
+                .build(),
+        )
+    }
+
+    private fun registerWorkflow() {
+        manager.command(
+            manager.commandBuilder("cloud", "sc", "simplecloud")
+                .literal("server")
+                .literal("workflow")
+                .required("server", stringParser(), CloudSuggestions.servers(api))
+                .required("workflow", stringParser(), CloudSuggestions.serverWorkflows(api))
+                .suspendingHandler(plugin.scope) { context ->
+                    val sender = context.sender()
+                    val workflow = context.get<String>("workflow")
+                    val messages = plugin.config
+                    val server = findServer(sender, context.get("server")) ?: return@suspendingHandler
+                    if (!server.isRunning()) {
+                        sender.sendMessage(messages.msg(messages.command.server.error.notRunning, tags("server" to server.getDisplayName())))
+                        return@suspendingHandler
+                    }
+                    val result = api.server().executeWorkflow(server.serverId, workflow).await()
+                    val workflowTags = tags(
+                        "server" to server.getDisplayName(),
+                        "workflow" to workflow,
+                        "reason" to (result.errorMessage() ?: "an unknown error occurred"),
+                    )
+                    val message = if (result.success()) messages.command.server.workflow.success else messages.command.server.workflow.failed
+                    sender.sendMessage(messages.msg(message, workflowTags))
+                }
+                .permission(Permission.permission(CommandPermissions.SERVER_WORKFLOW))
                 .build(),
         )
     }

@@ -11,9 +11,10 @@ import app.simplecloud.core.shared.adventure.tags
 import app.simplecloud.core.shared.command.CloudSender
 import app.simplecloud.core.shared.command.CloudSuggestions
 import app.simplecloud.core.shared.controller.ApiUtils
-import app.simplecloud.core.shared.controller.isJoinable
+import app.simplecloud.core.shared.controller.getDisplayName
 import app.simplecloud.core.shared.controller.getMaxServers
 import app.simplecloud.core.shared.controller.getMinServers
+import app.simplecloud.core.shared.controller.isJoinable
 import app.simplecloud.core.shared.controller.isRunning
 import app.simplecloud.core.shared.controller.isStopped
 import app.simplecloud.core.shared.pretty.PrettifyCase
@@ -51,6 +52,7 @@ class GroupCommand<C : CloudSender>(
         registerQueueClear()
         registerActivation("enable", true, CommandPermissions.GROUP_ENABLE)
         registerActivation("disable", false, CommandPermissions.GROUP_DISABLE)
+        registerWorkflow()
     }
 
     private fun registerList() {
@@ -173,7 +175,9 @@ class GroupCommand<C : CloudSender>(
         val started = results.count { it.isSuccess }
         when {
             failure == null -> sender.sendMessage(messages.msg(messages.command.group.start.success, tags("count" to count, "group" to group.name)))
+
             started == 0 -> sender.sendMessage(messages.msg(messages.command.group.error.startFailed, tags("group" to group.name, "reason" to ApiUtils.reason(failure))))
+
             else -> sender.sendMessage(
                 messages.msg(
                     messages.command.group.start.partial,
@@ -291,7 +295,7 @@ class GroupCommand<C : CloudSender>(
                         sender.sendMessage(messages.msg(messages.command.group.rollout.status.inactive, tags("group" to group.name)))
                         return@suspendingHandler
                     }
-                    val startedAt = formatter.parseTime(status.timestamp())
+                    val startedAt = status.timestamp()
                     val servers = ApiUtils.getRunningServers(api, group)
                     val renewed = if (startedAt == null) 0 else servers.count { isRenewed(it, startedAt) }
                     sender.sendMessage(messages.msg(messages.command.group.rollout.status.title, tags("group" to group.name)))
@@ -434,6 +438,47 @@ class GroupCommand<C : CloudSender>(
         sender.sendMessage(messages.msg(message, tags("group" to group.name)))
     }
 
+    private fun registerWorkflow() {
+        manager.command(
+            manager.commandBuilder("cloud", "sc", "simplecloud")
+                .literal("group")
+                .literal("workflow")
+                .required("group", stringParser(), CloudSuggestions.groups(api))
+                .required("workflow", stringParser(), CloudSuggestions.groupWorkflows(api))
+                .suspendingHandler(plugin.scope) { context ->
+                    runWorkflow(context.sender(), context.get("group"), context.get("workflow"))
+                }
+                .permission(Permission.permission(CommandPermissions.GROUP_WORKFLOW))
+                .build(),
+        )
+    }
+
+    private suspend fun runWorkflow(sender: C, groupName: String, workflow: String) {
+        val messages = plugin.config
+        val group = findGroup(sender, groupName) ?: return
+        val result = api.group().executeWorkflow(group.serverGroupId, workflow).await()
+        if (result.totalServers() == 0) {
+            sender.sendMessage(messages.msg(messages.command.group.error.alreadyEmpty, tags("group" to group.name)))
+            return
+        }
+        val successTags = tags(
+            "workflow" to workflow,
+            "count" to result.succeededServerIds().size,
+            "total" to result.totalServers(),
+            "group" to group.name,
+        )
+        sender.sendMessage(messages.msg(messages.command.group.workflow.success, successTags))
+        if (result.failedServers().isEmpty()) return
+        val names = api.server().getServersByGroup(group.name).await().associate { it.serverId to it.getDisplayName() }
+        result.failedServers().forEach { failure ->
+            val failureTags = tags(
+                "server" to (names[failure.serverId()] ?: failure.serverId()),
+                "reason" to (failure.errorMessage() ?: "unknown reason"),
+            )
+            sender.sendMessage(messages.msg(messages.command.group.workflow.failed, failureTags))
+        }
+    }
+
     private suspend fun findGroup(sender: C, groupName: String): Group? {
         val group = ApiUtils.findGroup(api, groupName)
         if (group == null) {
@@ -443,10 +488,7 @@ class GroupCommand<C : CloudSender>(
         return group
     }
 
-    private fun isRenewed(server: Server, startedAt: Instant): Boolean {
-        val createdAt = formatter.parseTime(server.createdAt) ?: return false
-        return !createdAt.isBefore(startedAt)
-    }
+    private fun isRenewed(server: Server, startedAt: Instant): Boolean = !server.createdAt().isBefore(startedAt)
 
     companion object {
         private const val MAX_START_COUNT = 50

@@ -9,7 +9,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
-class Formatter(private val format: FormatSection) {
+class Formatter(val format: FormatSection) {
 
     private val logger = LoggerFactory.getLogger(Formatter::class.java)
 
@@ -17,19 +17,19 @@ class Formatter(private val format: FormatSection) {
 
     val empty: String = format.empty
 
-    fun parseTime(value: String?): Instant? {
-        if (value.isNullOrBlank()) return null
-        return runCatching { Instant.parse(value) }.getOrNull()
-    }
-
-    fun date(value: String?): String {
-        val instant = parseTime(value) ?: return empty
+    fun date(instant: Instant?): String {
+        if (instant == null) return empty
         return dateFormatter.format(instant)
     }
 
-    fun since(value: String?): String {
-        val instant = parseTime(value) ?: return empty
+    fun since(instant: Instant?): String {
+        if (instant == null) return empty
         return Duration.between(instant, Instant.now()).toSeconds().coerceAtLeast(0).seconds.toString()
+    }
+
+    fun players(count: Int?, max: Int?): String {
+        if (max == null || max <= 0) return "${count ?: 0}/$empty"
+        return "${count ?: 0}/$max"
     }
 
     fun memory(min: Int?, max: Int?): String {

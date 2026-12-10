@@ -2,24 +2,36 @@ package app.simplecloud.plugin.command.shared
 
 import app.simplecloud.api.CloudApi
 import app.simplecloud.api.CloudApiOptions
+import app.simplecloud.core.shared.config.ConfigWatcher
+import app.simplecloud.core.shared.config.ConfigurationFactory
 import app.simplecloud.plugin.command.shared.config.MessageConfig
 import app.simplecloud.plugin.command.shared.config.migration.MessageMigrations
 import app.simplecloud.plugin.command.shared.utilities.Formatter
-import app.simplecloud.core.shared.config.ConfigWatcher
-import app.simplecloud.core.shared.config.ConfigurationFactory
 import kotlinx.coroutines.*
 import org.slf4j.LoggerFactory
 import java.io.File
+import java.util.concurrent.atomic.AtomicReference
 
-class CommandPlugin(private val dir: File) {
+class CommandPlugin(
+    private val dir: File,
+    val api: CloudApi = CloudApi.create(CloudApiOptions.builder().component("cloud-command").build()),
+) {
 
     private val logger = LoggerFactory.getLogger(CommandPlugin::class.java)
 
-    val api: CloudApi = CloudApi.create(CloudApiOptions.builder().component("cloud-command").build())
-
     val configuration = ConfigurationFactory.create(dir, "messages.yml", MessageConfig(), MessageMigrations)
     val config: MessageConfig get() = configuration.get()
-    val formatter: Formatter get() = Formatter(config.format)
+    private val formatterCache = AtomicReference<Formatter?>()
+
+    val formatter: Formatter
+        get() {
+            val format = config.format
+            val cached = formatterCache.get()
+            if (cached != null && cached.format == format) return cached
+            val created = Formatter(format)
+            formatterCache.set(created)
+            return created
+        }
 
     // coroutine scope used for commands
     val scope = CoroutineScope(
