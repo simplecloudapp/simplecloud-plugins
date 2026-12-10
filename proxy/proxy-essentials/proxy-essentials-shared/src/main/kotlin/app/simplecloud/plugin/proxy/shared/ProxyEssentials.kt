@@ -52,7 +52,7 @@ class ProxyEssentials(
         ConfigWatcher(dir) { reload() }.start(scope)
         tabListService.start()
 
-        if (SimpleCloudRuntime.serverId().isBlank()) return
+        if (SimpleCloudRuntime.findServerId().isEmpty) return
         networkCache.start()
         playerCountService.start()
         startJoinStateService()
@@ -77,6 +77,8 @@ class ProxyEssentials(
                 try {
                     joinStateService.start()
                     return@launch
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     logger.error(
                         "Failed to load the join state of this server from the controller, using the initial join state and retrying in 5 seconds",
@@ -94,6 +96,8 @@ class ProxyEssentials(
                 try {
                     layoutService.start()
                     return@launch
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     logger.error(
                         "Failed to load the layout of this server from the controller, using the initial layout and retrying in 5 seconds",

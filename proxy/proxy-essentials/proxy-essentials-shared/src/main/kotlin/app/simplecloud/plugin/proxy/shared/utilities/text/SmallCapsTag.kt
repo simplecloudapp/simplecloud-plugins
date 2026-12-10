@@ -1,6 +1,5 @@
 package app.simplecloud.plugin.proxy.shared.utilities.text
 
-import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.TextComponent
 import net.kyori.adventure.text.minimessage.tag.Modifying
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver

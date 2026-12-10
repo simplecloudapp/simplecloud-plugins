@@ -77,7 +77,8 @@ class JoinGate(
     }
 
     private fun isProxyFull(): Boolean {
-        val server = cache.getServer(SimpleCloudRuntime.serverId()) ?: return false
+        val serverId = SimpleCloudRuntime.findServerId().orElse(null) ?: return false
+        val server = cache.getServer(serverId) ?: return false
         val groupName = server.group?.name
         if (groupName == null) {
             val maxPlayers = server.maxPlayers ?: 0

@@ -1,8 +1,8 @@
 package app.simplecloud.plugin.proxy.shared.joinstate
 
 import app.simplecloud.api.CloudApi
-import app.simplecloud.api.cache.EntityType
 import app.simplecloud.api.event.Subscription
+import app.simplecloud.api.group.Group
 import app.simplecloud.api.proxy.ProxyServerNames
 import app.simplecloud.api.runtime.SimpleCloudRuntime
 import app.simplecloud.api.server.Server
@@ -32,7 +32,11 @@ class JoinStateService(
 
     suspend fun start() {
         val server = api.server().currentServer.await()
-        localState.set(readState(server.properties) ?: applyDefaultState(server))
+        val state = readState(server.properties) ?: applyDefaultState(server)
+        val group = server.group
+        val groupState = if (group == null) null else getGroupState(group.name)
+        localState.set(state)
+        lastGroupState.set(groupState)
 
         subscriptions.add(
             api.event().server().onUpdated { event ->
@@ -41,12 +45,12 @@ class JoinStateService(
             },
         )
 
-        val group = server.group ?: return
-        lastGroupState.set(getGroupState(group.name))
+        if (group == null) return
         subscriptions.add(
             api.event().group().onUpdated { event ->
                 if (event.serverGroupId != group.serverGroupId) return@onUpdated
-                scope.launch { followGroupState(server.serverId, group.serverGroupId, group.name) }
+                val updatedGroup = event.group
+                scope.launch { followGroupState(server.serverId, updatedGroup) }
             },
         )
     }
@@ -88,7 +92,7 @@ class JoinStateService(
     }
 
     fun getServerState(serverName: String): String? {
-        if (SimpleCloudRuntime.serverId().isBlank()) return config.get().initialState
+        if (SimpleCloudRuntime.findServerId().isEmpty) return config.get().initialState
         if (!cache.isLoaded()) return null
 
         val server = cache.getServers().find { getServerName(it) == serverName }
@@ -150,17 +154,16 @@ class JoinStateService(
         return state
     }
 
-    private suspend fun followGroupState(serverId: String, groupId: String, groupName: String) {
+    private suspend fun followGroupState(serverId: String, group: Group) {
         try {
-            api.cache().invalidateByType(EntityType.GROUP)
-            val groupState = getState(api.group().getGroupById(groupId).await().properties)
+            val groupState = getState(group.properties)
             val previousGroupState = lastGroupState.getAndSet(groupState)
             if (previousGroupState == null || previousGroupState == groupState) return
             if (getLocalState() != previousGroupState) return
 
             setServerState(serverId, groupState)
         } catch (e: Exception) {
-            logger.error("Could not synchronize the join state with group '$groupName'", e)
+            logger.error("Could not synchronize the join state with group '${group.name}'", e)
         }
     }
 
