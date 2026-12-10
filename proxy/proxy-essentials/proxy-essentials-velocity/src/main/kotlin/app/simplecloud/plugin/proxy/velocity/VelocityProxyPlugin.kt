@@ -25,7 +25,7 @@ import java.nio.file.Path
     description = "Essential proxy features for your SimpleCloud network",
     url = "https://github.com/simplecloudapp/proxy-essentials-plugin",
     dependencies = [
-        Dependency("simplecloud-api"),
+        Dependency(id = "simplecloud-api"),
     ],
 )
 class VelocityProxyPlugin @Inject constructor(

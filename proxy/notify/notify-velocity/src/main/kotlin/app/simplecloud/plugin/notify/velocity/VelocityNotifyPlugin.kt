@@ -24,7 +24,7 @@ import java.nio.file.Path
     description = "An ingame plugin that notifies about v3 server changes",
     url = "https://github.com/simplecloudapp/notify-plugin",
     dependencies = [
-        Dependency("simplecloud-api"),
+        Dependency(id = "simplecloud-api"),
     ],
 )
 class VelocityNotifyPlugin @Inject constructor(

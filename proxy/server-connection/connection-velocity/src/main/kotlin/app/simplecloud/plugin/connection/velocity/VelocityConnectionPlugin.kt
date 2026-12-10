@@ -22,7 +22,7 @@ import java.nio.file.Path
     description = "Central proxy plugin for SimpleCloud v3 that registers servers and manages player routing.",
     url = "https://github.com/simplecloudapp/simplecloud-plugins",
     dependencies = [
-        Dependency("simplecloud-api"),
+        Dependency(id = "simplecloud-api"),
     ],
 )
 class VelocityConnectionPlugin @Inject constructor(
