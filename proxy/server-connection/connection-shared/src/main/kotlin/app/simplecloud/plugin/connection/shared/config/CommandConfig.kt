@@ -1,22 +1,22 @@
 package app.simplecloud.plugin.connection.shared.config
 
-import app.simplecloud.plugin.connection.shared.utilities.config.ConfigVersion
 import app.simplecloud.core.shared.config.VersionedConfig
+import app.simplecloud.plugin.connection.shared.utilities.config.ConfigVersion
 import org.spongepowered.configurate.objectmapping.ConfigSerializable
 
 @ConfigSerializable
 data class CommandConfig(
     override val version: Int = ConfigVersion.VERSION,
-    val commands: List<CommandEntry> = listOf(),
+    val commands: List<CommandEntry> = emptyList(),
 ) : VersionedConfig
 
 @ConfigSerializable
 data class CommandEntry(
     val name: String = "",
-    val aliases: List<String> = listOf(),
+    val aliases: List<String> = emptyList(),
     val permission: String = "",
     val messages: CommandMessages = CommandMessages(),
-    val targetConnections: List<FallbackTargetConnection> = listOf(),
+    val targetConnections: List<FallbackTargetConnection> = emptyList(),
 )
 
 @ConfigSerializable

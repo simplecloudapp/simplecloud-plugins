@@ -1,9 +1,9 @@
 package app.simplecloud.plugin.connection.shared.config
 
-import app.simplecloud.plugin.connection.shared.utilities.config.ConfigVersion
 import app.simplecloud.core.shared.config.ConfigurationFactory
 import app.simplecloud.core.shared.matcher.OperationType
 import app.simplecloud.core.shared.matcher.ServerMatcherConfiguration
+import app.simplecloud.plugin.connection.shared.utilities.config.ConfigVersion
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test

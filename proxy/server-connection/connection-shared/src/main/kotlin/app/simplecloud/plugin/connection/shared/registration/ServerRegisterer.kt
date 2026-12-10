@@ -11,10 +11,10 @@ import app.simplecloud.api.server.Server
 import app.simplecloud.api.server.ServerQuery
 import app.simplecloud.api.server.ServerState
 import app.simplecloud.api.shaded.nats.client.Connection
+import app.simplecloud.core.shared.config.ConfigurationFactory
 import app.simplecloud.plugin.connection.shared.config.ConnectionConfig
 import app.simplecloud.plugin.connection.shared.config.RegistrationConfig
 import app.simplecloud.plugin.connection.shared.utilities.RegisteredServerResolver
-import app.simplecloud.core.shared.config.ConfigurationFactory
 import kotlinx.coroutines.*
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.sync.Mutex
@@ -183,8 +183,8 @@ class ServerRegisterer(
         val registeredServer = convertToRegisteredServer(server, registration) ?: return
         val status = ServerStatus(
             stopping = false,
-            playerCount = server.playerCount ?: 0,
-            maxPlayers = getMaxPlayers(server),
+            playerCount = server.playerCount,
+            maxPlayers = server.maxPlayers,
         )
 
         cache.update(server.serverId, status)
@@ -262,12 +262,6 @@ class ServerRegisterer(
         server.serverId.isNotEmpty() && server.state != ServerState.UNKNOWN_STATE
     } catch (_: IllegalStateException) {
         false
-    }
-
-    private fun getMaxPlayers(server: Server): Int = try {
-        server.maxPlayers
-    } catch (_: IllegalStateException) {
-        0
     }
 
     private fun warnSkipped(serverId: String, reason: String) {

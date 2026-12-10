@@ -1,5 +1,7 @@
 package app.simplecloud.plugin.connection.shared.connection
 
+import app.simplecloud.core.shared.matcher.OperationType
+import app.simplecloud.core.shared.matcher.ServerMatcherConfiguration
 import app.simplecloud.plugin.connection.shared.config.AddressConfig
 import app.simplecloud.plugin.connection.shared.config.CommandEntry
 import app.simplecloud.plugin.connection.shared.config.CommandMessages
@@ -19,8 +21,6 @@ import app.simplecloud.plugin.connection.shared.registration.ServerRegistrations
 import app.simplecloud.plugin.connection.shared.registration.ServerStatus
 import app.simplecloud.plugin.connection.shared.registration.ServerStatusCache
 import app.simplecloud.plugin.connection.shared.registration.TestServerRegistry
-import app.simplecloud.core.shared.matcher.OperationType
-import app.simplecloud.core.shared.matcher.ServerMatcherConfiguration
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
