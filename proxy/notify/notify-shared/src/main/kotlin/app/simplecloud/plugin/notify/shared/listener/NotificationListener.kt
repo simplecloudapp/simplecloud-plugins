@@ -15,7 +15,6 @@ import app.simplecloud.plugin.notify.shared.notification.NotificationType
 import app.simplecloud.plugin.notify.shared.platform.NotifyPlatform
 import app.simplecloud.plugin.notify.shared.utilities.MessageFormatter
 import kotlinx.coroutines.*
-import kotlinx.coroutines.future.*
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
 import java.util.concurrent.ConcurrentHashMap
 
@@ -34,6 +33,7 @@ class NotificationListener(
         subscribeServerEvents()
         subscribeGroupEvents()
         subscribePersistentServerEvents()
+        subscriptions.add(api.event().player().onPropertiesUpdated { event -> cache.update(event.playerId, event.properties) })
     }
 
     fun stop() {
@@ -98,16 +98,11 @@ class NotificationListener(
     private fun subscribeGroupEvents() {
         subscriptions.add(
             api.event().group().onCreated { event ->
-                val groupId = event.serverGroupId
+                val name = event.group.name
 
                 scope.launch {
                     val config = messages.get()
                     val message = config.notifications.group?.created ?: return@launch
-                    val name = try {
-                        api.group().getGroupById(groupId).await().name
-                    } catch (_: Exception) {
-                        groupId
-                    }
                     val component = MessageFormatter.group(config, message, name)
                     broadcast(Notification(component, NotificationType.GROUP_CREATED))
                 }
@@ -158,7 +153,7 @@ class NotificationListener(
 
     private fun broadcast(notification: Notification) {
         platform.getOnlinePlayers()
-            .filter { sender -> isEnabled(sender, notification.type) }
+            .filter { sender -> notification.type.canReceive(sender) && isEnabled(sender, notification.type) }
             .forEach(notification::sendTo)
     }
 

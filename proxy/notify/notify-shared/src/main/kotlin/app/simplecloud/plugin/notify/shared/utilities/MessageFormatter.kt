@@ -2,11 +2,13 @@ package app.simplecloud.plugin.notify.shared.utilities
 
 import app.simplecloud.api.event.server.ServerStoppedEvent
 import app.simplecloud.api.server.Server
+import app.simplecloud.plugin.notify.shared.config.Format
 import app.simplecloud.plugin.notify.shared.config.Hover
 import app.simplecloud.plugin.notify.shared.config.MessageConfig
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
+import org.slf4j.LoggerFactory
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -14,9 +16,11 @@ import java.util.Locale
 
 object MessageFormatter {
 
+    private val logger = LoggerFactory.getLogger(MessageFormatter::class.java)
+
     fun server(config: MessageConfig, server: Server, message: String, vararg tagResolver: TagResolver): Component {
-        val createdAt = runCatching { Instant.parse(server.createdAt) }.getOrNull()
-        val updatedAt = runCatching { Instant.parse(server.updatedAt) }.getOrNull()
+        val createdAt = runCatching { server.createdAt() }.getOrNull()
+        val updatedAt = runCatching { server.updatedAt() }.getOrNull()
         return config.msg(
             replaceHovers(message, config.notifications.hover),
             Placeholder.unparsed("kind", formatKind(config, server)),
@@ -29,8 +33,8 @@ object MessageFormatter {
             Placeholder.unparsed("create_date", formatTime(config, createdAt)),
             Placeholder.unparsed("time", formatTime(config, Instant.now())),
             Placeholder.unparsed("updated", formatTime(config, updatedAt)),
-            Placeholder.unparsed("players", (server.playerCount ?: 0).toString()),
-            Placeholder.unparsed("max", server.maxPlayers?.toString() ?: "N/A"),
+            Placeholder.unparsed("players", server.playerCount.toString()),
+            Placeholder.unparsed("max", formatMax(server.maxPlayers)),
             *tagResolver,
         )
     }
@@ -83,10 +87,22 @@ object MessageFormatter {
         return " ${server.numericalId}"
     }
 
+    private fun formatMax(maxPlayers: Int?): String {
+        if (maxPlayers == null || maxPlayers <= 0) return "N/A"
+        return maxPlayers.toString()
+    }
+
     private fun formatTime(config: MessageConfig, instant: Instant?): String {
         if (instant == null) return "N/A"
-        return DateTimeFormatter.ofPattern(config.format.date, Locale.getDefault())
-            .withZone(if (config.format.zone == "system") ZoneId.systemDefault() else ZoneId.of(config.format.zone))
-            .format(instant)
+        return try {
+            createDateFormatter(config.format).format(instant)
+        } catch (e: Exception) {
+            logger.warn("Invalid date format or time zone in messages.yml, using the defaults", e)
+            createDateFormatter(Format()).format(instant)
+        }
     }
+
+    private fun createDateFormatter(format: Format): DateTimeFormatter =
+        DateTimeFormatter.ofPattern(format.date, Locale.getDefault())
+            .withZone(if (format.zone == "system") ZoneId.systemDefault() else ZoneId.of(format.zone))
 }

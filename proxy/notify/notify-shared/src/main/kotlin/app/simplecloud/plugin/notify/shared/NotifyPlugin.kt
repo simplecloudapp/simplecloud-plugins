@@ -2,6 +2,7 @@ package app.simplecloud.plugin.notify.shared
 
 import app.simplecloud.api.CloudApi
 import app.simplecloud.api.CloudApiOptions
+import app.simplecloud.core.shared.command.CloudSender
 import app.simplecloud.core.shared.config.ConfigWatcher
 import app.simplecloud.core.shared.config.ConfigurationFactory
 import app.simplecloud.plugin.notify.shared.config.MessageConfig
@@ -20,7 +21,7 @@ class NotifyPlugin(private val platform: NotifyPlatform) {
     val api: CloudApi = CloudApi.create(CloudApiOptions.builder().component("notify").build())
     val messages = ConfigurationFactory.create(platform.getDataDirectory(), "messages.yml", MessageConfig())
 
-    val cache = NotificationCache(api.player())
+    val cache = NotificationCache(api.player(), scope)
     private val listener = NotificationListener(api, messages, platform, cache)
 
     fun startup() {
@@ -35,14 +36,8 @@ class NotifyPlugin(private val platform: NotifyPlatform) {
         api.close()
     }
 
-    fun onPlayerJoin(id: UUID) {
-        scope.launch {
-            try {
-                cache.load(id)
-            } catch (e: Exception) {
-                logger.error("Failed to load the notify settings of '$id'", e)
-            }
-        }
+    fun onPlayerJoin(sender: CloudSender) {
+        cache.load(sender)
     }
 
     fun onPlayerQuit(id: UUID) {

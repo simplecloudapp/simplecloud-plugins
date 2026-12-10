@@ -6,7 +6,12 @@ import app.simplecloud.plugin.notify.shared.config.MessageConfig
 import app.simplecloud.plugin.notify.shared.config.Notifications
 import app.simplecloud.plugin.notify.shared.config.ServerNotifications
 import app.simplecloud.plugin.notify.shared.notification.NotificationCache
+import app.simplecloud.plugin.notify.shared.notification.NotificationType
 import app.simplecloud.plugin.notify.shared.utilities.NotifyPermissions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -21,7 +26,8 @@ import kotlin.time.Duration.Companion.seconds
 class NotificationListenerTest {
 
     private val cloud = TestCloud.create()
-    private val cache = NotificationCache(cloud.api().player())
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val cache = NotificationCache(cloud.api().player(), scope)
     private val listeners = mutableListOf<NotificationListener>()
 
     private val admin = TestNotifySender(
@@ -32,6 +38,7 @@ class NotificationListenerTest {
     @AfterTest
     fun close() {
         listeners.forEach { listener -> listener.stop() }
+        scope.cancel()
         cloud.close()
     }
 
@@ -130,8 +137,17 @@ class NotificationListenerTest {
     private fun player(disabledProperty: String): TestNotifySender {
         val id = UUID.randomUUID()
         cloud.createPlayer(id, "Player").setProperty(disabledProperty, "false")
-        runBlocking { cache.load(id) }
-        return TestNotifySender(id, setOf(NotifyPermissions.SERVER_STOPPED, NotifyPermissions.SERVER_CRASHED))
+        val sender = TestNotifySender(id, setOf(NotifyPermissions.SERVER_STOPPED, NotifyPermissions.SERVER_CRASHED))
+        val type = NotificationType.entries.first { type -> "notify.${type.key}.enabled" == disabledProperty }
+        cache.load(sender)
+        runBlocking {
+            withTimeout(5.seconds) {
+                while (cache.isEnabled(id, type)) {
+                    delay(10)
+                }
+            }
+        }
+        return sender
     }
 
     private fun awaitMessages(sender: TestNotifySender, count: Int) {
