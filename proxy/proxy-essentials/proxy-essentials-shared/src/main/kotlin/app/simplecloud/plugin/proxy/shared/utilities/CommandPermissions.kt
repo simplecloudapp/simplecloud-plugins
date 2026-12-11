@@ -3,7 +3,6 @@ package app.simplecloud.plugin.proxy.shared.utilities
 object CommandPermissions {
 
     const val HELP = "simplecloud.proxy-essentials.command.help"
-    const val RELOAD = "simplecloud.proxy-essentials.command.reload"
 
     const val LAYOUT_HELP = "simplecloud.proxy-essentials.command.layout.help"
     const val LAYOUT_INFO = "simplecloud.proxy-essentials.command.layout.info"

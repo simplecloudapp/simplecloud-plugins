@@ -91,6 +91,7 @@ class PlayerCommandTest {
 
         commands.execute("cloud player message Steve <red>Hello</red> there")
 
+        cloud.awaitUntil { player.messages().isNotEmpty() }
         val received = player.messages().map { PlainTextComponentSerializer.plainText().serialize(it) }
         assertEquals(listOf("Hello there"), received)
     }
@@ -102,6 +103,55 @@ class PlayerCommandTest {
         val messages = commands.execute("cloud player info Steve")
 
         assertContains(messages, "UUID: ${player.uniqueId}")
+    }
+
+    @Test
+    fun `sessions list the sessions of a player`() {
+        onlinePlayer(cloud.createGroup("lobby").startServer())
+
+        val messages = commands.execute("cloud player sessions Steve")
+
+        assertContains(messages, "Sessions of")
+        assertContains(messages, "online for")
+    }
+
+    @Test
+    fun `sessions of an unknown player are rejected`() {
+        val messages = commands.execute("cloud player sessions Steve")
+
+        assertContains(messages, "Player Steve was not found.")
+    }
+
+    @Test
+    fun `profiles show the name history`() {
+        cloud.createPlayer("Steve").changeProfile("Alex", null)
+
+        val messages = commands.execute("cloud player profiles Alex")
+
+        assertContains(messages, "Profiles of")
+        assertContains(messages, "Steve (since")
+        assertContains(messages, "Alex (since")
+    }
+
+    @Test
+    fun `properties set and delete a property`() {
+        val player = cloud.createPlayer("Steve")
+
+        assertContains(commands.execute("cloud player properties Steve set rank vip"), "Set rank of Steve to vip.")
+        assertEquals("vip", cloud.player(player.uniqueId).orElseThrow().properties["rank"])
+        assertContains(commands.execute("cloud player properties Steve"), "rank: vip")
+
+        assertContains(commands.execute("cloud player properties Steve delete rank"), "Deleted rank of Steve.")
+        assertNull(cloud.player(player.uniqueId).orElseThrow().properties["rank"])
+    }
+
+    @Test
+    fun `delete of a missing property is rejected`() {
+        cloud.createPlayer("Steve")
+
+        val messages = commands.execute("cloud player properties Steve delete rank")
+
+        assertContains(messages, "Player Steve has no property rank.")
     }
 
     private fun onlinePlayer(server: Server): TestPlayer =

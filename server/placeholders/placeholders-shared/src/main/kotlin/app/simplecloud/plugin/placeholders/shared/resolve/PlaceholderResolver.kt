@@ -20,9 +20,10 @@ import kotlin.time.toJavaDuration
 
 class PlaceholderResolver(
     private val api: CloudApi,
-    private val parser: PlaceholderQueryParser = PlaceholderQueryParser(),
-    private val loadingValue: String = "...",
+    private val types: List<PlaceholderType<*>>,
 ) {
+
+    private val parser = PlaceholderQueryParser(types)
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
@@ -41,6 +42,7 @@ class PlaceholderResolver(
         subscriptions.add(events.onServerSwitch { event -> refreshPlayer(event.playerId) })
         subscriptions.add(events.onProfileChanged { event -> refreshPlayer(event.playerId) })
         subscriptions.add(events.onPropertiesUpdated { event -> refreshPlayer(event.playerId) })
+        preloadCurrent()
     }
 
     fun resolve(params: String, viewer: UUID? = null): String? {
@@ -53,7 +55,7 @@ class PlaceholderResolver(
         if (target == null && query.type.isViewerScoped()) return ""
 
         val future = cacheOf(query.type).get(ResourceKey(query.type, target))
-        if (!future.isDone) return loadingValue
+        if (!future.isDone) return "..."
 
         val resource = future.exceptionally { null }.getNow(null)?.resource ?: return ""
 
@@ -63,7 +65,7 @@ class PlaceholderResolver(
     }
 
     @Suppress("IgnoredReturnValue")
-    fun preloadCurrent(types: List<PlaceholderType<*>>) {
+    private fun preloadCurrent() {
         types.filterNot { it.isViewerScoped() }.forEach { cache.get(ResourceKey(it, null)) }
     }
 

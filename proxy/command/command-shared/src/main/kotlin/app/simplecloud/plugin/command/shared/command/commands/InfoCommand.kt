@@ -3,19 +3,22 @@ package app.simplecloud.plugin.command.shared.command.commands
 import app.simplecloud.api.CloudApi
 import app.simplecloud.core.shared.adventure.tags
 import app.simplecloud.core.shared.command.CloudSender
+import app.simplecloud.core.shared.config.ConfigurationFactory
 import app.simplecloud.core.shared.pretty.PrettifyCase
 import app.simplecloud.core.shared.pretty.StringPrettifier
-import app.simplecloud.plugin.command.shared.CommandPlugin
+import app.simplecloud.plugin.command.shared.config.MessageConfig
 import app.simplecloud.plugin.command.shared.utilities.CommandPermissions
+import app.simplecloud.plugin.command.shared.utilities.Formatter
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.future.*
 import org.incendo.cloud.CommandManager
 import org.incendo.cloud.kotlin.coroutines.extension.suspendingHandler
 import org.incendo.cloud.permission.Permission
-import java.util.Locale
 
 class InfoCommand<C : CloudSender>(
     private val api: CloudApi,
-    private val plugin: CommandPlugin,
+    private val configuration: ConfigurationFactory<MessageConfig>,
+    private val scope: CoroutineScope,
     private val manager: CommandManager<C>,
 ) {
 
@@ -23,9 +26,9 @@ class InfoCommand<C : CloudSender>(
         manager.command(
             manager.commandBuilder("cloud", "sc", "simplecloud")
                 .literal("info")
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     val sender = context.sender()
-                    val messages = plugin.config
+                    val messages = configuration.get()
                     val stats = api.stats().stats.await()
                     val servers = stats.servers()
                     val states = servers.byState()
@@ -38,17 +41,17 @@ class InfoCommand<C : CloudSender>(
                     val healthStatus = StringPrettifier.prettify(health.status() ?: "unknown", PrettifyCase.SENTENCE)
                     sender.sendMessage(messages.msg(messages.command.info.title))
                     listOf(
-                        "Health" to "$healthStatus (${percent(health.healthyServerPercent())} of servers healthy)",
-                        "Players" to "${players.online()}/${players.capacity()} (${percent(players.utilizationPercent())})",
+                        "Health" to "$healthStatus (${Formatter.percent(health.healthyServerPercent())} of servers healthy)",
+                        "Players" to "${players.online()}/${players.capacity()} (${Formatter.percent(players.utilizationPercent())})",
                         "Servers" to "${servers.active()} active, ${servers.total()} total",
                         "States" to "${states.queued()} queued, ${states.preparing()} preparing, ${states.starting()} starting, " +
                             "${states.available()} available, ${states.ingame()} ingame, ${states.stopping()} stopping",
                         "Groups" to "${groups.active()} active, ${groups.total()} total",
                         "Persistent servers" to "${persistentServers.active()} active, ${persistentServers.total()} total",
                         "Serverhosts" to "${serverhosts.active()} active, ${serverhosts.total()} total",
-                        "Memory" to "${gigabytes(resources.memoryUsedMb())}/${gigabytes(serverhosts.totalMemoryCapacityMb().toDouble())} GB used, " +
-                            "${gigabytes(resources.memoryAllocatedMb().toDouble())} GB allocated",
-                        "CPU" to "${percent(resources.averageCpuPercent())} average",
+                        "Memory" to "${Formatter.gigabytes(resources.memoryUsedMb())}/${Formatter.gigabytes(serverhosts.totalMemoryCapacityMb().toDouble())} GB used, " +
+                            "${Formatter.gigabytes(resources.memoryAllocatedMb().toDouble())} GB allocated",
+                        "CPU" to "${Formatter.percent(resources.averageCpuPercent())} average",
                     ).forEach { (key, value) ->
                         sender.sendMessage(messages.msg(messages.command.info.entry, tags("key" to key, "value" to value)))
                     }
@@ -57,8 +60,4 @@ class InfoCommand<C : CloudSender>(
                 .build(),
         )
     }
-
-    private fun percent(value: Double): String = "%.1f%%".format(Locale.getDefault(), value)
-
-    private fun gigabytes(megabytes: Double): String = "%.1f".format(Locale.getDefault(), megabytes / 1024.0)
 }

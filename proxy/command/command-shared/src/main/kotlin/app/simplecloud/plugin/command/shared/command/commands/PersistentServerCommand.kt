@@ -5,12 +5,13 @@ import app.simplecloud.api.persistentserver.UpdatePersistentServerRequest
 import app.simplecloud.core.shared.adventure.tags
 import app.simplecloud.core.shared.command.CloudSender
 import app.simplecloud.core.shared.command.CloudSuggestions
+import app.simplecloud.core.shared.config.ConfigurationFactory
 import app.simplecloud.core.shared.controller.ApiUtils
 import app.simplecloud.core.shared.controller.isStopped
-import app.simplecloud.core.shared.pretty.PrettifyCase
-import app.simplecloud.core.shared.pretty.StringPrettifier
-import app.simplecloud.plugin.command.shared.CommandPlugin
+import app.simplecloud.plugin.command.shared.config.MessageConfig
 import app.simplecloud.plugin.command.shared.utilities.CommandPermissions
+import app.simplecloud.plugin.command.shared.utilities.Formatter
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.future.*
 import org.incendo.cloud.CommandManager
 import org.incendo.cloud.kotlin.coroutines.extension.suspendingHandler
@@ -19,11 +20,10 @@ import org.incendo.cloud.permission.Permission
 
 class PersistentServerCommand<C : CloudSender>(
     private val api: CloudApi,
-    private val plugin: CommandPlugin,
+    private val configuration: ConfigurationFactory<MessageConfig>,
+    private val scope: CoroutineScope,
     private val manager: CommandManager<C>,
 ) {
-
-    private val formatter get() = plugin.formatter
 
     fun register() {
         registerList()
@@ -37,9 +37,9 @@ class PersistentServerCommand<C : CloudSender>(
             manager.commandBuilder("cloud", "sc", "simplecloud")
                 .literal("ps")
                 .literal("list")
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     val sender = context.sender()
-                    val messages = plugin.config
+                    val messages = configuration.get()
                     val persistentServers = api.persistentServer().allPersistentServers.await()
                     if (persistentServers.isEmpty()) {
                         sender.sendMessage(messages.msg(messages.command.persistentServer.list.empty))
@@ -53,8 +53,8 @@ class PersistentServerCommand<C : CloudSender>(
                         val server = runningServers[persistentServer.persistentServerId]
                         val value = when {
                             server != null ->
-                                "${formatter.players(server.playerCount, server.maxPlayers)}, " +
-                                    StringPrettifier.prettify(server.state.name, PrettifyCase.SENTENCE)
+                                "${Formatter.players(messages.format, server.playerCount, server.maxPlayers)}, " +
+                                    Formatter.pretty(server.state)
 
                             persistentServer.isActive() == false -> "Disabled"
 
@@ -79,10 +79,10 @@ class PersistentServerCommand<C : CloudSender>(
                 .literal("ps")
                 .literal("info")
                 .required("name", stringParser(), CloudSuggestions.persistentServers(api))
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     val sender = context.sender()
                     val name = context.get<String>("name")
-                    val messages = plugin.config
+                    val messages = configuration.get()
                     val persistentServer = ApiUtils.findPersistentServer(api, name)
                     if (persistentServer == null) {
                         sender.sendMessage(messages.msg(messages.command.persistentServer.error.notFound, tags("server" to name)))
@@ -90,18 +90,18 @@ class PersistentServerCommand<C : CloudSender>(
                     }
 
                     val server = ApiUtils.findRunningServer(api, persistentServer)
-                    val state = if (server == null) "Offline" else StringPrettifier.prettify(server.state.name, PrettifyCase.SENTENCE)
+                    val state = if (server == null) "Offline" else Formatter.pretty(server.state)
                     sender.sendMessage(messages.msg(messages.command.persistentServer.info.title, tags("server" to persistentServer.name)))
                     listOf<Pair<String, Any?>>(
-                        "Type" to StringPrettifier.prettify(persistentServer.type.name, PrettifyCase.SENTENCE),
+                        "Type" to Formatter.pretty(persistentServer.type),
                         "State" to state,
-                        "Active" to formatter.yesNo(persistentServer.isActive()),
-                        "Priority" to (persistentServer.priority ?: formatter.empty),
-                        "Tags" to persistentServer.tags.orEmpty().joinToString(", ").ifEmpty { formatter.empty },
-                        "Players" to formatter.players(persistentServer.playerCount, persistentServer.maxPlayers),
-                        "Memory" to formatter.memory(persistentServer.minMemory, persistentServer.maxMemory),
-                        "Serverhost" to (persistentServer.serverhostId ?: formatter.empty),
-                        "Uptime" to if (server == null) formatter.empty else formatter.since(server.createdAt()),
+                        "Active" to Formatter.yesNo(messages.format, persistentServer.isActive()),
+                        "Priority" to (persistentServer.priority ?: messages.format.empty),
+                        "Tags" to persistentServer.tags.orEmpty().joinToString(", ").ifEmpty { messages.format.empty },
+                        "Players" to Formatter.players(messages.format, persistentServer.playerCount, persistentServer.maxPlayers),
+                        "Memory" to Formatter.memory(messages.format, persistentServer.minMemory, persistentServer.maxMemory),
+                        "Serverhost" to (persistentServer.serverhostId ?: messages.format.empty),
+                        "Uptime" to if (server == null) messages.format.empty else Formatter.since(messages.format, server.createdAt()),
                     ).forEach { (key, value) ->
                         sender.sendMessage(messages.msg(messages.command.persistentServer.info.entry, tags("key" to key, "value" to value)))
                     }
@@ -117,7 +117,7 @@ class PersistentServerCommand<C : CloudSender>(
                 .literal("ps")
                 .literal(literal)
                 .required("name", stringParser(), CloudSuggestions.persistentServers(api))
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     setActive(context.sender(), context.get("name"), active)
                 }
                 .permission(Permission.permission(permission))
@@ -126,7 +126,7 @@ class PersistentServerCommand<C : CloudSender>(
     }
 
     private suspend fun setActive(sender: C, name: String, active: Boolean) {
-        val messages = plugin.config
+        val messages = configuration.get()
         val activation = messages.command.persistentServer.activation
         val persistentServer = ApiUtils.findPersistentServer(api, name)
         if (persistentServer == null) {

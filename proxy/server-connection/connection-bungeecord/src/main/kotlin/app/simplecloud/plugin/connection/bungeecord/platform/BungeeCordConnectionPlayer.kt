@@ -1,7 +1,7 @@
 package app.simplecloud.plugin.connection.bungeecord.platform
 
-import app.simplecloud.plugin.connection.shared.platform.ConnectionPlayer
 import app.simplecloud.core.bungeecord.text.BungeeComponentConverter
+import app.simplecloud.plugin.connection.shared.platform.ConnectionPlayer
 import net.kyori.adventure.text.Component
 import net.md_5.bungee.api.ProxyServer
 import net.md_5.bungee.api.ServerConnectRequest

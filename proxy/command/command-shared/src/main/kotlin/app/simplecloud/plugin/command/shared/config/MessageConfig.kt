@@ -391,6 +391,6 @@ data class BroadcastSection(
 
 @ConfigSerializable
 data class InfoSection(
-    val title: String = "<prefix> <info>Cloud network",
+    val title: String = "<prefix> <info><env:SIMPLECLOUD_NETWORK_DISPLAY_NAME:SimpleCloud>",
     val entry: String = "<separator>•</separator> <muted><key><separator>:</separator> <highlight><value>",
 )

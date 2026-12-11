@@ -1,9 +1,9 @@
 package app.simplecloud.plugin.connection.bungeecord.listener
 
+import app.simplecloud.core.bungeecord.text.BungeeComponentConverter
 import app.simplecloud.plugin.connection.bungeecord.platform.BungeeCordConnectionPlayer
 import app.simplecloud.plugin.connection.shared.ConnectionPlugin
 import app.simplecloud.plugin.connection.shared.connection.KickTracker
-import app.simplecloud.core.bungeecord.text.BungeeComponentConverter
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
 import net.md_5.bungee.api.ProxyServer
@@ -49,8 +49,8 @@ class ConnectionListener(
 
     @EventHandler(priority = EventPriority.HIGH)
     fun onServerKick(event: ServerKickEvent) {
-        val config = connectionPlugin.connectionConfig.get()
-        val messages = connectionPlugin.messageConfig.get()
+        val config = connectionPlugin.config
+        val messages = connectionPlugin.messages
 
         if (!config.fallback.enabled) return
 
@@ -61,8 +61,7 @@ class ConnectionListener(
 
         val kickedServerNames = kickTracker.add(player.uniqueId, event.kickedFrom.name)
         val excludedServerNames = attemptedServers[player.uniqueId].orEmpty() + kickedServerNames
-        val targetServerName = connectionPlugin.resolver.findFallbackTarget(
-            config,
+        val targetServerName = connectionPlugin.findFallbackTarget(
             BungeeCordConnectionPlayer(player, proxy),
             event.kickedFrom.name,
             excludedServerNames,
@@ -88,11 +87,10 @@ class ConnectionListener(
     }
 
     private fun handleJoin(event: ServerConnectEvent) {
-        val config = connectionPlugin.connectionConfig.get()
-        val messages = connectionPlugin.messageConfig.get()
+        val config = connectionPlugin.config
+        val messages = connectionPlugin.messages
 
-        val targetServerName = connectionPlugin.resolver.findJoinTarget(
-            config,
+        val targetServerName = connectionPlugin.findJoinTarget(
             BungeeCordConnectionPlayer(event.player, proxy),
         )
         val targetServer = findServer(targetServerName)
@@ -114,11 +112,10 @@ class ConnectionListener(
             return
         }
 
-        val config = connectionPlugin.connectionConfig.get()
-        val messages = connectionPlugin.messageConfig.get()
+        val config = connectionPlugin.config
+        val messages = connectionPlugin.messages
         val excludedServerNames = attemptedServers[event.player.uniqueId].orEmpty()
-        val targetServerName = connectionPlugin.resolver.findJoinTarget(
-            config,
+        val targetServerName = connectionPlugin.findJoinTarget(
             BungeeCordConnectionPlayer(event.player, proxy),
             excludedServerNames,
         )
@@ -136,15 +133,14 @@ class ConnectionListener(
     }
 
     private fun handleServerDown(event: ServerConnectEvent) {
-        val config = connectionPlugin.connectionConfig.get()
-        val messages = connectionPlugin.messageConfig.get()
+        val config = connectionPlugin.config
+        val messages = connectionPlugin.messages
 
         if (!config.fallback.enabled) return
 
         val downServerName = event.player.server?.info?.name ?: return
         val kickedServerNames = kickTracker.add(event.player.uniqueId, downServerName)
-        val targetServerName = connectionPlugin.resolver.findFallbackTarget(
-            config,
+        val targetServerName = connectionPlugin.findFallbackTarget(
             BungeeCordConnectionPlayer(event.player, proxy),
             downServerName,
             kickedServerNames,

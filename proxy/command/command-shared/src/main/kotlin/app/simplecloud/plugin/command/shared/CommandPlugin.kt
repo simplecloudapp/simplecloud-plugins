@@ -2,39 +2,26 @@ package app.simplecloud.plugin.command.shared
 
 import app.simplecloud.api.CloudApi
 import app.simplecloud.api.CloudApiOptions
+import app.simplecloud.core.shared.command.CloudSender
 import app.simplecloud.core.shared.config.ConfigWatcher
 import app.simplecloud.core.shared.config.ConfigurationFactory
+import app.simplecloud.plugin.command.shared.command.CloudCommand
 import app.simplecloud.plugin.command.shared.config.MessageConfig
 import app.simplecloud.plugin.command.shared.config.migration.MessageMigrations
-import app.simplecloud.plugin.command.shared.utilities.Formatter
 import kotlinx.coroutines.*
+import org.incendo.cloud.CommandManager
 import org.slf4j.LoggerFactory
 import java.io.File
-import java.util.concurrent.atomic.AtomicReference
 
-class CommandPlugin(
-    private val dir: File,
-    val api: CloudApi = CloudApi.create(CloudApiOptions.builder().component("cloud-command").build()),
-) {
+class CommandPlugin(private val dir: File) {
 
     private val logger = LoggerFactory.getLogger(CommandPlugin::class.java)
 
-    val configuration = ConfigurationFactory.create(dir, "messages.yml", MessageConfig(), MessageMigrations)
-    val config: MessageConfig get() = configuration.get()
-    private val formatterCache = AtomicReference<Formatter?>()
+    private val api = CloudApi.create(CloudApiOptions.builder().component("cloud-command").build())
 
-    val formatter: Formatter
-        get() {
-            val format = config.format
-            val cached = formatterCache.get()
-            if (cached != null && cached.format == format) return cached
-            val created = Formatter(format)
-            formatterCache.set(created)
-            return created
-        }
+    private val configuration = ConfigurationFactory.create(dir, "messages.yml", MessageConfig(), MessageMigrations)
 
-    // coroutine scope used for commands
-    val scope = CoroutineScope(
+    private val scope = CoroutineScope(
         CoroutineName("simplecloud-command") +
             SupervisorJob() +
             Dispatchers.IO +
@@ -43,7 +30,8 @@ class CommandPlugin(
             },
     )
 
-    fun start() {
+    fun <C : CloudSender> start(manager: CommandManager<C>) {
+        CloudCommand(api, configuration, scope, manager).register()
         ConfigWatcher(dir.toPath()) { configuration.reload() }.start(scope)
     }
 

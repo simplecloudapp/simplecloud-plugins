@@ -23,11 +23,10 @@ class ConnectionListener(
 
     @Subscribe
     fun onPlayerChooseInitialServer(event: PlayerChooseInitialServerEvent) {
-        val config = connectionPlugin.connectionConfig.get()
-        val messages = connectionPlugin.messageConfig.get()
+        val config = connectionPlugin.config
+        val messages = connectionPlugin.messages
 
-        val targetServerName = connectionPlugin.resolver.findJoinTarget(
-            config,
+        val targetServerName = connectionPlugin.findJoinTarget(
             VelocityConnectionPlayer(event.player, proxy),
         )
         val targetServer = findServer(targetServerName)
@@ -44,16 +43,15 @@ class ConnectionListener(
 
     @Subscribe(priority = 1000)
     fun onKickedFromServer(event: KickedFromServerEvent) {
-        val config = connectionPlugin.connectionConfig.get()
-        val messages = connectionPlugin.messageConfig.get()
+        val config = connectionPlugin.config
+        val messages = connectionPlugin.messages
 
         if (!config.fallback.enabled) return
         if (event.kickedDuringServerConnect() && event.player.currentServer.getOrNull() != null) return
 
         val kickedServerName = event.server.serverInfo.name
         val excludedServerNames = kickTracker.add(event.player.uniqueId, kickedServerName)
-        val targetServerName = connectionPlugin.resolver.findFallbackTarget(
-            config,
+        val targetServerName = connectionPlugin.findFallbackTarget(
             VelocityConnectionPlayer(event.player, proxy),
             kickedServerName,
             excludedServerNames,

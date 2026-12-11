@@ -19,9 +19,14 @@ abstract class AbstractMessageConfig(
 
     private fun createTags(palette: Map<String, String>, variables: Map<String, String>): TagResolver {
         val colors = MessagePalette.resolver(palette)
-        val variableTags = variables.map { (key, value) ->
-            TagResolver.resolver(key, Tag.selfClosingInserting(miniMessage.deserialize(value, colors)))
+        val environment = TagResolver.resolver("env") { arguments, _ ->
+            val name = arguments.popOr("env name expected").value()
+            val default = if (arguments.hasNext()) arguments.pop().value() else ""
+            Tag.preProcessParsed(System.getenv(name) ?: default)
         }
-        return TagResolver.resolver(colors, TagResolver.resolver(variableTags))
+        val variableTags = variables.map { (key, value) ->
+            TagResolver.resolver(key, Tag.selfClosingInserting(miniMessage.deserialize(value, colors, environment)))
+        }
+        return TagResolver.resolver(colors, environment, TagResolver.resolver(variableTags))
     }
 }

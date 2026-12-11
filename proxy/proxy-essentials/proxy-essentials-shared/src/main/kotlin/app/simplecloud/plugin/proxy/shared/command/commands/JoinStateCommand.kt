@@ -3,8 +3,12 @@ package app.simplecloud.plugin.proxy.shared.command.commands
 import app.simplecloud.api.CloudApi
 import app.simplecloud.core.shared.command.CloudSender
 import app.simplecloud.core.shared.command.CloudSuggestions
-import app.simplecloud.plugin.proxy.shared.ProxyEssentials
+import app.simplecloud.core.shared.config.ConfigurationFactory
+import app.simplecloud.plugin.proxy.shared.config.MessageConfig
+import app.simplecloud.plugin.proxy.shared.config.ProxyEssentialsConfig
+import app.simplecloud.plugin.proxy.shared.joinstate.JoinStateService
 import app.simplecloud.plugin.proxy.shared.utilities.CommandPermissions
+import app.simplecloud.plugin.proxy.shared.utilities.text.MessageFormatter
 import kotlinx.coroutines.future.*
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
 import org.incendo.cloud.CommandManager
@@ -20,7 +24,10 @@ import java.util.concurrent.CompletableFuture
 
 class JoinStateCommand<C : CloudSender>(
     private val api: CloudApi,
-    private val plugin: ProxyEssentials,
+    private val config: ConfigurationFactory<ProxyEssentialsConfig>,
+    private val messages: ConfigurationFactory<MessageConfig>,
+    private val joinStateService: JoinStateService,
+    private val formatter: MessageFormatter,
     private val manager: CommandManager<C>,
 ) {
 
@@ -66,12 +73,12 @@ class JoinStateCommand<C : CloudSender>(
                 .literal("list")
                 .handler { context ->
                     val sender = context.sender()
-                    val states = plugin.messages.get().command.joinState.list.states
-                    sender.sendMessage(plugin.messageFormatter.format(states.header))
-                    plugin.config.get().joinstates.forEach {
+                    val states = messages.get().command.joinState.list.states
+                    sender.sendMessage(formatter.format(states.header))
+                    config.get().joinstates.forEach {
                         val state = Placeholder.unparsed("state", it.name)
                         val permission = Placeholder.unparsed("join_permission", it.permission.join.ifBlank { "-" })
-                        sender.sendMessage(plugin.messageFormatter.format(states.entry, state, permission))
+                        sender.sendMessage(formatter.format(states.entry, state, permission))
                     }
                 }
                 .permission(Permission.permission(CommandPermissions.JOINSTATE_INFO))
@@ -88,17 +95,17 @@ class JoinStateCommand<C : CloudSender>(
                     val sender = context.sender()
                     try {
                         sender.sendMessage(
-                            plugin.messageFormatter.format(plugin.messages.get().command.joinState.list.groups.header),
+                            formatter.format(messages.get().command.joinState.list.groups.header),
                         )
                         api.group().allGroups.await().forEach {
-                            sendState(sender, it.name, plugin.joinStateService.getState(it.properties))
+                            sendState(sender, it.name, joinStateService.getState(it.properties))
                         }
                         api.persistentServer().allPersistentServers.await().forEach {
-                            sendState(sender, it.name, plugin.joinStateService.getState(it.properties))
+                            sendState(sender, it.name, joinStateService.getState(it.properties))
                         }
                     } catch (e: Exception) {
                         logger.error("Could not list the join states", e)
-                        sender.sendMessage(plugin.messageFormatter.format(plugin.messages.get().command.failure))
+                        sender.sendMessage(formatter.format(messages.get().command.failure))
                     }
                 }
                 .permission(Permission.permission(CommandPermissions.JOINSTATE_INFO))
@@ -116,15 +123,15 @@ class JoinStateCommand<C : CloudSender>(
                     val targetType = context.get<String>("targetType")
                     val target = context.get<String>("target")
                     val id = context.getOrDefault("id", null as Int?)
-                    val messages = plugin.messages.get().command
+                    val messages = messages.get().command
                     try {
                         if (!isTargetTypeValid(targetType)) {
-                            sender.sendMessage(plugin.messageFormatter.format(messages.invalidTargetType))
+                            sender.sendMessage(formatter.format(messages.invalidTargetType))
                             return@suspendingHandler
                         }
 
                         if (isPersistentServer(targetType) && id != null) {
-                            sender.sendMessage(plugin.messageFormatter.format(messages.persistentServerId))
+                            sender.sendMessage(formatter.format(messages.persistentServerId))
                             return@suspendingHandler
                         }
 
@@ -136,19 +143,19 @@ class JoinStateCommand<C : CloudSender>(
                         when {
                             isPersistentServer(
                                 targetType,
-                            ) -> sendState(sender, target, plugin.joinStateService.getPersistentServerState(target))
+                            ) -> sendState(sender, target, joinStateService.getPersistentServerState(target))
 
                             id != null -> sendState(
                                 sender,
                                 "$target-$id",
-                                plugin.joinStateService.getServiceState(target, id),
+                                joinStateService.getServiceState(target, id),
                             )
 
-                            else -> sendState(sender, target, plugin.joinStateService.getGroupState(target))
+                            else -> sendState(sender, target, joinStateService.getGroupState(target))
                         }
                     } catch (e: Exception) {
                         logger.error("Could not load the join state of '$target'", e)
-                        sender.sendMessage(plugin.messageFormatter.format(messages.failure))
+                        sender.sendMessage(formatter.format(messages.failure))
                     }
                 }
                 .permission(Permission.permission(CommandPermissions.JOINSTATE_INFO))
@@ -167,7 +174,7 @@ class JoinStateCommand<C : CloudSender>(
                     "joinstate",
                     stringParser(),
                     SuggestionProvider.blocking { _, _ ->
-                        plugin.config.get().joinstates.map { Suggestion.suggestion(it.name) }
+                        config.get().joinstates.map { Suggestion.suggestion(it.name) }
                     },
                 )
                 .optional("id", integerParser(1), serverIdSuggestions)
@@ -177,22 +184,22 @@ class JoinStateCommand<C : CloudSender>(
                     val target = context.get<String>("target")
                     val state = context.get<String>("joinstate")
                     val id = context.getOrDefault("id", null as Int?)
-                    val messages = plugin.messages.get().command
+                    val messages = messages.get().command
                     val isGroup = targetType.equals(CloudSuggestions.TARGET_TYPE_GROUP, true) && id == null
                     val updateMessages = if (isGroup) messages.joinState.group else messages.joinState.server
 
                     if (!isTargetTypeValid(targetType)) {
-                        sender.sendMessage(plugin.messageFormatter.format(messages.invalidTargetType))
+                        sender.sendMessage(formatter.format(messages.invalidTargetType))
                         return@suspendingHandler
                     }
 
                     if (isPersistentServer(targetType) && id != null) {
-                        sender.sendMessage(plugin.messageFormatter.format(messages.persistentServerId))
+                        sender.sendMessage(formatter.format(messages.persistentServerId))
                         return@suspendingHandler
                     }
 
-                    if (plugin.config.get().joinstates.none { it.name == state }) {
-                        sender.sendMessage(plugin.messageFormatter.format(updateMessages.updateFailure))
+                    if (config.get().joinstates.none { it.name == state }) {
+                        sender.sendMessage(formatter.format(updateMessages.updateFailure))
                         return@suspendingHandler
                     }
 
@@ -205,31 +212,31 @@ class JoinStateCommand<C : CloudSender>(
                         val unchanged = when {
                             isPersistentServer(
                                 targetType,
-                            ) -> plugin.joinStateService.getPersistentServerState(target) ==
+                            ) -> joinStateService.getPersistentServerState(target) ==
                                 state
 
-                            id != null -> plugin.joinStateService.getServiceState(target, id) == state
+                            id != null -> joinStateService.getServiceState(target, id) == state
 
-                            else -> plugin.joinStateService.hasGroupState(target, state)
+                            else -> joinStateService.hasGroupState(target, state)
                         }
                         if (unchanged) {
-                            sender.sendMessage(plugin.messageFormatter.format(updateMessages.updateNoChange))
+                            sender.sendMessage(formatter.format(updateMessages.updateNoChange))
                             return@suspendingHandler
                         }
 
                         when {
                             isPersistentServer(
                                 targetType,
-                            ) -> plugin.joinStateService.setPersistentServerState(target, state)
+                            ) -> joinStateService.setPersistentServerState(target, state)
 
-                            id != null -> plugin.joinStateService.setServiceState(target, id, state)
+                            id != null -> joinStateService.setServiceState(target, id, state)
 
-                            else -> plugin.joinStateService.setGroupState(target, state)
+                            else -> joinStateService.setGroupState(target, state)
                         }
-                        sender.sendMessage(plugin.messageFormatter.format(updateMessages.updateSuccess))
+                        sender.sendMessage(formatter.format(updateMessages.updateSuccess))
                     } catch (e: Exception) {
                         logger.error("Could not set the join state of '$target' to '$state'", e)
-                        sender.sendMessage(plugin.messageFormatter.format(updateMessages.updateFailure))
+                        sender.sendMessage(formatter.format(updateMessages.updateFailure))
                     }
                 }
                 .permission(Permission.permission(CommandPermissions.JOINSTATE_SET))
@@ -239,7 +246,7 @@ class JoinStateCommand<C : CloudSender>(
 
     private fun sendHelp(context: CommandContext<C>) {
         val sender = context.sender()
-        val help = plugin.messages.get().command.joinState.help
+        val help = messages.get().command.joinState.help
         val commands = listOf(
             "joinstate list",
             "joinstate info",
@@ -247,14 +254,14 @@ class JoinStateCommand<C : CloudSender>(
             "joinstate set <group|ps> <target> <joinstate> [id]",
         )
 
-        sender.sendMessage(plugin.messageFormatter.format(help.header))
-        plugin.messageFormatter.formatHelp(help, commands).forEach(sender::sendMessage)
+        sender.sendMessage(formatter.format(help.header))
+        formatter.formatHelp(help, commands).forEach(sender::sendMessage)
     }
 
     private fun sendState(sender: C, target: String, state: String) {
-        val entry = plugin.messages.get().command.joinState.list.groups.entry
+        val entry = messages.get().command.joinState.list.groups.entry
         sender.sendMessage(
-            plugin.messageFormatter.format(
+            formatter.format(
                 entry,
                 Placeholder.unparsed("group", target),
                 Placeholder.unparsed("state", state),
@@ -268,8 +275,8 @@ class JoinStateCommand<C : CloudSender>(
         else -> api.group().findGroupByName(target).await().isPresent
     }
 
-    private fun targetNotFound(target: String, id: Int?) = plugin.messageFormatter.format(
-        plugin.messages.get().command.targetNotFound,
+    private fun targetNotFound(target: String, id: Int?) = formatter.format(
+        messages.get().command.targetNotFound,
         Placeholder.unparsed("target", if (id == null) target else "$target-$id"),
     )
 

@@ -12,16 +12,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import java.nio.file.Files
 import java.util.UUID
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
 
 class NotificationListenerTest {
 
@@ -140,23 +136,11 @@ class NotificationListenerTest {
         val sender = TestNotifySender(id, setOf(NotifyPermissions.SERVER_STOPPED, NotifyPermissions.SERVER_CRASHED))
         val type = NotificationType.entries.first { type -> "notify.${type.key}.enabled" == disabledProperty }
         cache.load(sender)
-        runBlocking {
-            withTimeout(5.seconds) {
-                while (cache.isEnabled(id, type)) {
-                    delay(10)
-                }
-            }
-        }
+        cloud.awaitUntil { !cache.isEnabled(id, type) }
         return sender
     }
 
     private fun awaitMessages(sender: TestNotifySender, count: Int) {
-        runBlocking {
-            withTimeout(5.seconds) {
-                while (sender.plainMessages().size < count) {
-                    delay(10)
-                }
-            }
-        }
+        cloud.awaitUntil { sender.plainMessages().size >= count }
     }
 }

@@ -15,7 +15,6 @@ import app.simplecloud.npc.common.editor.menu.EditorMenu
 import app.simplecloud.npc.common.editor.menu.Pane
 import app.simplecloud.npc.common.editor.ui.Layout
 import app.simplecloud.npc.common.editor.ui.Ui
-import app.simplecloud.npc.common.text.Msg
 import app.simplecloud.npc.core.inventory.InventoryConfiguration
 import app.simplecloud.npc.core.platform.NpcPlayer
 

@@ -1,28 +1,31 @@
 package app.simplecloud.plugin.command.shared.command
 
+import app.simplecloud.api.CloudApi
 import app.simplecloud.core.shared.adventure.tags
 import app.simplecloud.core.shared.command.CloudSender
 import app.simplecloud.core.shared.command.CommandExceptionHandler
 import app.simplecloud.core.shared.command.HelpPage
-import app.simplecloud.plugin.command.shared.CommandPlugin
+import app.simplecloud.core.shared.config.ConfigurationFactory
 import app.simplecloud.plugin.command.shared.command.commands.BroadcastCommand
 import app.simplecloud.plugin.command.shared.command.commands.GroupCommand
 import app.simplecloud.plugin.command.shared.command.commands.InfoCommand
 import app.simplecloud.plugin.command.shared.command.commands.PersistentServerCommand
 import app.simplecloud.plugin.command.shared.command.commands.PlayerCommand
-import app.simplecloud.plugin.command.shared.command.commands.PlayerDataCommand
 import app.simplecloud.plugin.command.shared.command.commands.ServerCommand
+import app.simplecloud.plugin.command.shared.config.MessageConfig
 import app.simplecloud.plugin.command.shared.utilities.CommandPermissions
+import kotlinx.coroutines.CoroutineScope
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.event.HoverEvent
 import org.incendo.cloud.CommandManager
 import org.incendo.cloud.permission.Permission
 
 class CloudCommand<C : CloudSender>(
+    private val api: CloudApi,
+    private val configuration: ConfigurationFactory<MessageConfig>,
+    private val scope: CoroutineScope,
     private val manager: CommandManager<C>,
-    private val plugin: CommandPlugin,
 ) {
-    private val api = plugin.api
 
     private val helpEntries = listOf(
         "group list" to CommandPermissions.GROUP_LIST,
@@ -89,18 +92,17 @@ class CloudCommand<C : CloudSender>(
                     .build(),
             )
         }
-        GroupCommand(api, plugin, manager).register()
-        ServerCommand(api, plugin, manager).register()
-        PlayerCommand(api, plugin, manager).register()
-        PlayerDataCommand(api, plugin, manager).register()
-        PersistentServerCommand(api, plugin, manager).register()
-        BroadcastCommand(api, plugin, manager).register()
-        InfoCommand(api, plugin, manager).register()
-        CommandExceptionHandler(manager, plugin.configuration).register()
+        GroupCommand(api, configuration, scope, manager).register()
+        ServerCommand(api, configuration, scope, manager).register()
+        PlayerCommand(api, configuration, scope, manager).register()
+        PersistentServerCommand(api, configuration, scope, manager).register()
+        BroadcastCommand(api, configuration, scope, manager).register()
+        InfoCommand(api, configuration, scope, manager).register()
+        CommandExceptionHandler(manager, configuration).register()
     }
 
     private fun sendOverview(sender: C) {
-        val messages = plugin.config
+        val messages = configuration.get()
         val help = messages.command.help
         val usages = usableEntries(sender)
         val sections = help.sections.filterKeys { section -> usages.any { it == section || it.startsWith("$section ") } }
@@ -120,7 +122,7 @@ class CloudCommand<C : CloudSender>(
     }
 
     private fun sendHelp(sender: C, section: String) {
-        val messages = plugin.config
+        val messages = configuration.get()
         val usages = usableEntries(sender).filter { it.startsWith("$section ") }
         if (usages.isEmpty()) {
             sender.sendMessage(messages.msg(messages.command.help.empty))

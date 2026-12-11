@@ -3,7 +3,6 @@ package app.simplecloud.plugin.proxy.velocity
 import app.simplecloud.core.velocity.command.VelocityCloudCommandManager
 import app.simplecloud.plugin.proxy.shared.BuildConstants
 import app.simplecloud.plugin.proxy.shared.ProxyEssentials
-import app.simplecloud.plugin.proxy.shared.command.ProxyCommandHandler
 import app.simplecloud.plugin.proxy.velocity.listener.ConnectionListener
 import app.simplecloud.plugin.proxy.velocity.listener.ProxyPingListener
 import app.simplecloud.plugin.proxy.velocity.platform.VelocityPlatformImpl
@@ -37,12 +36,10 @@ class VelocityProxyPlugin @Inject constructor(
 
     @Subscribe
     fun onProxyInitialize(event: ProxyInitializeEvent) {
-        essentials.start()
+        essentials.start(VelocityCloudCommandManager.create(this, server))
 
         server.eventManager.register(this, ConnectionListener(essentials))
         server.eventManager.register(this, ProxyPingListener(essentials))
-
-        ProxyCommandHandler(VelocityCloudCommandManager.create(this, server), essentials).register()
     }
 
     @Subscribe

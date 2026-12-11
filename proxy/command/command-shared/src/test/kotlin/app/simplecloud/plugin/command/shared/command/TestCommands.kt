@@ -1,17 +1,29 @@
 package app.simplecloud.plugin.command.shared.command
 
 import app.simplecloud.api.testing.TestCloud
-import app.simplecloud.plugin.command.shared.CommandPlugin
+import app.simplecloud.core.shared.config.ConfigurationFactory
+import app.simplecloud.plugin.command.shared.config.MessageConfig
+import app.simplecloud.plugin.command.shared.config.migration.MessageMigrations
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import java.nio.file.Files
 
-class TestCommands(cloud: TestCloud) {
+class TestCommands(private val cloud: TestCloud) {
 
-    private val plugin = CommandPlugin(Files.createTempDirectory("cloud-command").toFile(), cloud.api())
+    private val configuration = ConfigurationFactory.create(
+        Files.createTempDirectory("cloud-command").toFile(),
+        "messages.yml",
+        MessageConfig(),
+        MessageMigrations,
+    )
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val manager = TestCommandManager()
     private val sender = TestCommandSender()
 
     fun register() {
-        CloudCommand(manager, plugin).register()
+        CloudCommand(cloud.api(), configuration, scope, manager).register()
     }
 
     fun execute(command: String): List<String> {
@@ -21,6 +33,6 @@ class TestCommands(cloud: TestCloud) {
     }
 
     fun shutdown() {
-        plugin.shutdown()
+        scope.cancel()
     }
 }

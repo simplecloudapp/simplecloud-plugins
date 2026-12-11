@@ -1,13 +1,8 @@
 package app.simplecloud.plugin.placeholders.shared.query
 
-import app.simplecloud.plugin.placeholders.shared.placeholder.GroupPlaceholders
-import app.simplecloud.plugin.placeholders.shared.placeholder.NetworkPlaceholders
-import app.simplecloud.plugin.placeholders.shared.placeholder.PersistentServerPlaceholders
 import app.simplecloud.plugin.placeholders.shared.placeholder.PlaceholderType
-import app.simplecloud.plugin.placeholders.shared.placeholder.PlayerPlaceholders
-import app.simplecloud.plugin.placeholders.shared.placeholder.ServerPlaceholders
 
-class PlaceholderQueryParser(private val types: List<PlaceholderType<*>> = DEFAULT_TYPES) {
+class PlaceholderQueryParser(private val types: List<PlaceholderType<*>>) {
 
     fun parse(params: String): PlaceholderQuery? {
         for (type in types) {
@@ -34,9 +29,5 @@ class PlaceholderQueryParser(private val types: List<PlaceholderType<*>> = DEFAU
         if (index < 0) return null
         val property = rest.substring(index + 1)
         return if (property.length > prefix.length) property else null
-    }
-
-    private companion object {
-        val DEFAULT_TYPES = listOf(PersistentServerPlaceholders, ServerPlaceholders, GroupPlaceholders, NetworkPlaceholders, PlayerPlaceholders)
     }
 }

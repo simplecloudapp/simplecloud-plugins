@@ -18,10 +18,10 @@ class ConnectionListener(
     @EventHandler(priority = EventPriority.LOWEST)
     fun onPostLogin(event: PostLoginEvent) {
         val player = event.player
-        val result = essentials.joinGate.checkProxyJoin(BungeeProxyPlayer(player))
+        val result = essentials.checkProxyJoin(BungeeProxyPlayer(player))
         if (result !is JoinResult.Denied) return
 
-        val message = essentials.messageFormatter.formatForPlayer(result.message, "unknown", player.ping.toLong())
+        val message = essentials.formatForPlayer(result.message, "unknown", player.ping.toLong())
         player.disconnect(BungeeComponentConverter.toBungee(message))
     }
 
@@ -31,10 +31,10 @@ class ConnectionListener(
 
         val player = event.player
         val serverName = event.target.name
-        val result = essentials.joinGate.checkServerSwitch(BungeeProxyPlayer(player), serverName)
+        val result = essentials.checkServerSwitch(BungeeProxyPlayer(player), serverName)
         if (result !is JoinResult.Denied) return
 
-        val message = essentials.messageFormatter.formatForPlayer(result.message, serverName, player.ping.toLong())
+        val message = essentials.formatForPlayer(result.message, serverName, player.ping.toLong())
         val component = BungeeComponentConverter.toBungee(message)
         event.isCancelled = true
 
@@ -47,6 +47,6 @@ class ConnectionListener(
 
     @EventHandler
     fun onServerSwitch(event: ServerSwitchEvent) {
-        essentials.tabListService.update(BungeeProxyPlayer(event.player))
+        essentials.updateTabList(BungeeProxyPlayer(event.player))
     }
 }

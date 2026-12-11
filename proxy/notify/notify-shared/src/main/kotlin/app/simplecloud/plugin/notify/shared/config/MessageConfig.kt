@@ -32,7 +32,6 @@ data class Command(
     val notify: Notify = Notify(),
     val set: SetNotify = SetNotify(),
     val list: NotifyList = NotifyList(),
-    val reload: Reload = Reload(),
     val error: Error = Error(),
     override val exception: CommandExceptionMessages = CommandExceptionMessages(),
 ) : AbstractCommandMessages
@@ -49,7 +48,6 @@ data class Help(
         "enable [type]" to "Turn notifications on",
         "disable [type]" to "Turn notifications off",
         "set <player> <true/false> [type]" to "Turn them on or off for a player",
-        "reload config" to "Reload the configuration",
     ),
 ) : HelpMessages
 
@@ -94,17 +92,6 @@ data class NotifyList(
     val enabled: String = "<success>enabled",
     val disabled: String = "<error>disabled",
     val empty: String = "<prefix> <warning>There are no notifications for you.",
-)
-
-@ConfigSerializable
-data class Reload(
-    val config: ReloadConfig = ReloadConfig(),
-)
-
-@ConfigSerializable
-data class ReloadConfig(
-    val success: String = "<prefix> <success>Reloaded the notify configuration!",
-    val failed: String = "<prefix> <error>Couldn't reload the notify configuration. Check the console.",
 )
 
 @ConfigSerializable

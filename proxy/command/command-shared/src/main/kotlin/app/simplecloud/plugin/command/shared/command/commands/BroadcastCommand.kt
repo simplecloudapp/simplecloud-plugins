@@ -6,11 +6,16 @@ import app.simplecloud.core.shared.adventure.miniMessage
 import app.simplecloud.core.shared.adventure.tags
 import app.simplecloud.core.shared.command.CloudSender
 import app.simplecloud.core.shared.command.CloudSuggestions
+import app.simplecloud.core.shared.command.CloudSuggestions.TARGET_TYPE_GROUP
+import app.simplecloud.core.shared.command.CloudSuggestions.TARGET_TYPE_PERSISTENT_SERVER
+import app.simplecloud.core.shared.command.CloudSuggestions.TARGET_TYPE_SERVER
+import app.simplecloud.core.shared.config.ConfigurationFactory
 import app.simplecloud.core.shared.controller.ApiUtils
 import app.simplecloud.core.shared.controller.getDisplayName
 import app.simplecloud.core.shared.controller.isRunning
-import app.simplecloud.plugin.command.shared.CommandPlugin
+import app.simplecloud.plugin.command.shared.config.MessageConfig
 import app.simplecloud.plugin.command.shared.utilities.CommandPermissions
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.future.*
 import net.kyori.adventure.audience.Audience
 import org.incendo.cloud.CommandManager
@@ -22,15 +27,16 @@ import org.incendo.cloud.suggestion.SuggestionProvider
 
 class BroadcastCommand<C : CloudSender>(
     private val api: CloudApi,
-    private val plugin: CommandPlugin,
+    private val configuration: ConfigurationFactory<MessageConfig>,
+    private val scope: CoroutineScope,
     private val manager: CommandManager<C>,
 ) {
 
     fun register() {
         registerAll()
-        registerTarget("group", CloudSuggestions.serverGroups(api)) { sender, name -> findGroup(sender, name) }
-        registerTarget("ps", CloudSuggestions.persistentServers(api)) { sender, name -> findPersistentServer(sender, name) }
-        registerTarget("server", CloudSuggestions.servers(api)) { sender, name -> findServer(sender, name) }
+        registerTarget(TARGET_TYPE_GROUP, CloudSuggestions.serverGroups(api))
+        registerTarget(TARGET_TYPE_PERSISTENT_SERVER, CloudSuggestions.persistentServers(api))
+        registerTarget(TARGET_TYPE_SERVER, CloudSuggestions.servers(api))
     }
 
     private fun registerAll() {
@@ -39,7 +45,7 @@ class BroadcastCommand<C : CloudSender>(
                 .literal("broadcast")
                 .literal("all")
                 .required("message", stringParser(StringMode.GREEDY))
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     val sender = context.sender()
                     val message = context.get<String>("message")
                     if (isEmpty(sender, message)) return@suspendingHandler
@@ -53,22 +59,18 @@ class BroadcastCommand<C : CloudSender>(
         )
     }
 
-    private fun registerTarget(
-        literal: String,
-        suggestions: SuggestionProvider<C>,
-        find: suspend (C, String) -> Pair<String, Audience>?,
-    ) {
+    private fun registerTarget(type: String, suggestions: SuggestionProvider<C>) {
         manager.command(
             manager.commandBuilder("cloud", "sc", "simplecloud")
                 .literal("broadcast")
-                .literal(literal)
+                .literal(type)
                 .required("target", stringParser(), suggestions)
                 .required("message", stringParser(StringMode.GREEDY))
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     val sender = context.sender()
                     val message = context.get<String>("message")
                     if (isEmpty(sender, message)) return@suspendingHandler
-                    val (name, audience) = find(sender, context.get("target")) ?: return@suspendingHandler
+                    val (name, audience) = findTarget(sender, type, context.get("target")) ?: return@suspendingHandler
                     broadcast(sender, message, name, audience)
                 }
                 .permission(Permission.permission(CommandPermissions.BROADCAST))
@@ -78,21 +80,27 @@ class BroadcastCommand<C : CloudSender>(
 
     private fun isEmpty(sender: C, message: String): Boolean {
         if (message.isNotBlank()) return false
-        val messages = plugin.config
+        val messages = configuration.get()
         sender.sendMessage(messages.msg(messages.command.broadcast.messageEmpty))
         return true
     }
 
     private fun broadcast(sender: C, message: String, target: String, audience: Audience) {
-        val messages = plugin.config
+        val messages = configuration.get()
         audience.sendMessage(miniMessage.deserialize(message))
         sender.sendMessage(messages.msg(messages.command.broadcast.success, tags("target" to target)))
+    }
+
+    private suspend fun findTarget(sender: C, type: String, name: String): Pair<String, Audience>? = when (type) {
+        TARGET_TYPE_GROUP -> findGroup(sender, name)
+        TARGET_TYPE_PERSISTENT_SERVER -> findPersistentServer(sender, name)
+        else -> findServer(sender, name)
     }
 
     private suspend fun findGroup(sender: C, name: String): Pair<String, Audience>? {
         val group = ApiUtils.findGroup(api, name)
         if (group == null) {
-            val messages = plugin.config
+            val messages = configuration.get()
             sender.sendMessage(messages.msg(messages.command.group.error.notFound, tags("group" to name)))
             return null
         }
@@ -102,7 +110,7 @@ class BroadcastCommand<C : CloudSender>(
     private suspend fun findPersistentServer(sender: C, name: String): Pair<String, Audience>? {
         val persistentServer = ApiUtils.findPersistentServer(api, name)
         if (persistentServer == null) {
-            val messages = plugin.config
+            val messages = configuration.get()
             sender.sendMessage(messages.msg(messages.command.persistentServer.error.notFound, tags("server" to name)))
             return null
         }
@@ -110,7 +118,7 @@ class BroadcastCommand<C : CloudSender>(
     }
 
     private suspend fun findServer(sender: C, name: String): Pair<String, Audience>? {
-        val messages = plugin.config
+        val messages = configuration.get()
         val server = ApiUtils.findServer(api, name)
         if (server == null) {
             sender.sendMessage(messages.msg(messages.command.server.error.notFound, tags("server" to name)))

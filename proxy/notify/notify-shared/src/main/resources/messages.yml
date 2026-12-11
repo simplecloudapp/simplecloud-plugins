@@ -58,7 +58,6 @@ command:
       'enable [type]': 'Turn notifications on'
       'disable [type]': 'Turn notifications off'
       'set <player> <true/false> [type]': 'Turn them on or off for a player'
-      'reload config': 'Reload the configuration'
 
   # Shown when a command fails or is used wrong.
   # Placeholders: <command>, <reason>, <value>, <min>, <max>, <options>
@@ -113,12 +112,6 @@ command:
     enabled: '<success>enabled'
     disabled: '<error>disabled'
     empty: '<prefix> <warning>There are no notifications for you.'
-
-  # Result of reloading this file.
-  reload:
-    config:
-      success: '<prefix> <success>Reloaded the notify configuration!'
-      failed: '<prefix> <error>Couldn''t reload the notify configuration. Check the console.'
 
   # Errors that can occur while running a command.
   # Placeholders: <playername>, <type>

@@ -277,7 +277,7 @@ command:
 
   # /cloud info
   info:
-    title: '<prefix> <info>Cloud network'
+    title: '<prefix> <info><env:SIMPLECLOUD_NETWORK_DISPLAY_NAME:SimpleCloud>'
     entry: '<separator>•</separator> <muted><key><separator>:</separator> <highlight><value>'
 
   # Shown when a command fails or is used wrong

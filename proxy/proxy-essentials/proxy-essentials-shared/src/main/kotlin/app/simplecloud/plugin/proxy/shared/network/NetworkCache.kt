@@ -10,7 +10,6 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.future.await
 import org.slf4j.LoggerFactory
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.seconds
 
@@ -20,24 +19,21 @@ class NetworkCache(
 ) {
 
     private val logger = LoggerFactory.getLogger(NetworkCache::class.java)
-    private val servers = AtomicReference<Map<String, Server>>(emptyMap())
-    private val groups = AtomicReference<Map<String, Group>>(emptyMap())
-    private val persistentServers = AtomicReference<Map<String, PersistentServer>>(emptyMap())
-    private val loaded = AtomicBoolean(false)
+    private val state = AtomicReference(NetworkState())
     private val changedDuringReload: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val subscriptions: MutableList<Subscription> = mutableListOf()
 
-    fun isLoaded(): Boolean = loaded.get()
+    fun isLoaded(): Boolean = state.get().loaded
 
-    fun getServers(): Collection<Server> = servers.get().values
+    fun getServers(): Collection<Server> = state.get().servers.values
 
-    fun getServer(serverId: String): Server? = servers.get()[serverId]
+    fun getServer(serverId: String): Server? = state.get().servers[serverId]
 
     fun getServersOfGroup(groupName: String): List<Server> = getServers().filter { it.group?.name == groupName }
 
-    fun findGroup(name: String): Group? = groups.get().values.find { it.name == name }
+    fun findGroup(name: String): Group? = state.get().groups.values.find { it.name == name }
 
-    fun findPersistentServer(name: String): PersistentServer? = persistentServers.get().values.find { it.name == name }
+    fun findPersistentServer(name: String): PersistentServer? = state.get().persistentServers.values.find { it.name == name }
 
     fun start() {
         subscribeServers()
@@ -71,10 +67,14 @@ class NetworkCache(
             .filter { it.state != ServerState.STOPPED }
             .associateBy { it.serverId }
 
-        groups.updateAndGet { current -> merge(current, loadedGroups) }
-        persistentServers.updateAndGet { current -> merge(current, loadedPersistentServers) }
-        servers.updateAndGet { current -> merge(current, loadedServers) }
-        loaded.set(true)
+        state.updateAndGet { current ->
+            NetworkState(
+                servers = merge(current.servers, loadedServers),
+                groups = merge(current.groups, loadedGroups),
+                persistentServers = merge(current.persistentServers, loadedPersistentServers),
+                loaded = true,
+            )
+        }
     }
 
     private fun <T> merge(current: Map<String, T>, loaded: Map<String, T>): Map<String, T> =
@@ -106,7 +106,7 @@ class NetworkCache(
         subscriptions.add(
             api.event().group().onDeleted { event ->
                 changedDuringReload.add(event.serverGroupId)
-                groups.updateAndGet { current -> current - event.serverGroupId }
+                state.updateAndGet { current -> current.copy(groups = current.groups - event.serverGroupId) }
             },
         )
     }
@@ -125,27 +125,33 @@ class NetworkCache(
         subscriptions.add(
             api.event().persistentServer().onDeleted { event ->
                 changedDuringReload.add(event.persistentServerId)
-                persistentServers.updateAndGet { current -> current - event.persistentServerId }
+                state.updateAndGet { current ->
+                    current.copy(persistentServers = current.persistentServers - event.persistentServerId)
+                }
             },
         )
     }
 
     private fun putGroup(group: Group) {
         changedDuringReload.add(group.serverGroupId)
-        groups.updateAndGet { current -> current + (group.serverGroupId to group) }
+        state.updateAndGet { current -> current.copy(groups = current.groups + (group.serverGroupId to group)) }
     }
 
     private fun refreshPersistentServer(persistentServerId: String, persistentServer: PersistentServer?) {
         changedDuringReload.add(persistentServerId)
         if (persistentServer != null) {
-            persistentServers.updateAndGet { current -> current + (persistentServerId to persistentServer) }
+            state.updateAndGet { current ->
+                current.copy(persistentServers = current.persistentServers + (persistentServerId to persistentServer))
+            }
             return
         }
 
         scope.launch {
             try {
                 val loaded = api.persistentServer().getPersistentServerById(persistentServerId).await()
-                persistentServers.updateAndGet { current -> current + (persistentServerId to loaded) }
+                state.updateAndGet { current ->
+                    current.copy(persistentServers = current.persistentServers + (persistentServerId to loaded))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -157,11 +163,11 @@ class NetworkCache(
     private fun putServer(server: Server) {
         changedDuringReload.add(server.serverId)
         if (server.state == ServerState.STOPPED) return
-        servers.updateAndGet { current -> current + (server.serverId to server) }
+        state.updateAndGet { current -> current.copy(servers = current.servers + (server.serverId to server)) }
     }
 
     private fun removeServer(serverId: String) {
         changedDuringReload.add(serverId)
-        servers.updateAndGet { current -> current - serverId }
+        state.updateAndGet { current -> current.copy(servers = current.servers - serverId) }
     }
 }

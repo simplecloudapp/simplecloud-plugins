@@ -10,6 +10,7 @@ import app.simplecloud.api.server.Server
 import app.simplecloud.core.shared.adventure.tags
 import app.simplecloud.core.shared.command.CloudSender
 import app.simplecloud.core.shared.command.CloudSuggestions
+import app.simplecloud.core.shared.config.ConfigurationFactory
 import app.simplecloud.core.shared.controller.ApiUtils
 import app.simplecloud.core.shared.controller.getDisplayName
 import app.simplecloud.core.shared.controller.getMaxServers
@@ -17,10 +18,10 @@ import app.simplecloud.core.shared.controller.getMinServers
 import app.simplecloud.core.shared.controller.isJoinable
 import app.simplecloud.core.shared.controller.isRunning
 import app.simplecloud.core.shared.controller.isStopped
-import app.simplecloud.core.shared.pretty.PrettifyCase
-import app.simplecloud.core.shared.pretty.StringPrettifier
-import app.simplecloud.plugin.command.shared.CommandPlugin
+import app.simplecloud.plugin.command.shared.config.FormatSection
+import app.simplecloud.plugin.command.shared.config.MessageConfig
 import app.simplecloud.plugin.command.shared.utilities.CommandPermissions
+import app.simplecloud.plugin.command.shared.utilities.Formatter
 import kotlinx.coroutines.*
 import kotlinx.coroutines.future.*
 import net.kyori.adventure.text.Component
@@ -34,11 +35,10 @@ import java.time.Instant
 
 class GroupCommand<C : CloudSender>(
     private val api: CloudApi,
-    private val plugin: CommandPlugin,
+    private val configuration: ConfigurationFactory<MessageConfig>,
+    private val scope: CoroutineScope,
     private val manager: CommandManager<C>,
 ) {
-
-    private val formatter get() = plugin.formatter
 
     fun register() {
         registerList()
@@ -60,9 +60,9 @@ class GroupCommand<C : CloudSender>(
             manager.commandBuilder("cloud", "sc", "simplecloud")
                 .literal("group")
                 .literal("list")
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     val sender = context.sender()
-                    val messages = plugin.config
+                    val messages = configuration.get()
                     val groups = api.group().allGroups.await()
                     if (groups.isEmpty()) {
                         sender.sendMessage(messages.msg(messages.command.group.list.empty))
@@ -92,24 +92,24 @@ class GroupCommand<C : CloudSender>(
                 .literal("group")
                 .literal("info")
                 .required("group", stringParser(), CloudSuggestions.groups(api))
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     val sender = context.sender()
                     val groupName = context.get<String>("group")
-                    val messages = plugin.config
+                    val messages = configuration.get()
                     val group = findGroup(sender, groupName) ?: return@suspendingHandler
                     val servers = ApiUtils.getRunningServers(api, group)
                     val rollout = runCatching { api.group().getRollingRestartStatus(group.serverGroupId).await() }.getOrNull()
                     sender.sendMessage(messages.msg(messages.command.group.info.title, tags("group" to group.name)))
                     listOf<Pair<String, Any?>>(
-                        "Type" to StringPrettifier.prettify(group.type.name, PrettifyCase.SENTENCE),
-                        "Active" to formatter.yesNo(group.isActive()),
-                        "Priority" to (group.priority ?: formatter.empty),
-                        "Tags" to group.tags.orEmpty().joinToString(", ").ifEmpty { formatter.empty },
-                        "Memory" to formatter.memory(group.minMemory, group.maxMemory),
-                        "Max players" to (group.maxPlayers ?: formatter.empty),
+                        "Type" to Formatter.pretty(group.type),
+                        "Active" to Formatter.yesNo(messages.format, group.isActive()),
+                        "Priority" to (group.priority ?: messages.format.empty),
+                        "Tags" to group.tags.orEmpty().joinToString(", ").ifEmpty { messages.format.empty },
+                        "Memory" to Formatter.memory(messages.format, group.minMemory, group.maxMemory),
+                        "Max players" to (group.maxPlayers ?: messages.format.empty),
                         "Running servers" to servers.size,
-                        "Scaling" to scalingText(group),
-                        "Rollout" to rolloutText(rollout),
+                        "Scaling" to scalingText(messages.format, group),
+                        "Rollout" to rolloutText(messages.format, rollout),
                     ).forEach { (key, value) ->
                         sender.sendMessage(messages.msg(messages.command.group.info.entry, tags("key" to key, "value" to value)))
                     }
@@ -119,16 +119,16 @@ class GroupCommand<C : CloudSender>(
         )
     }
 
-    private fun scalingText(group: Group): String {
-        val scaling = group.scaling ?: return formatter.empty
-        val servers = "${group.getMinServers()}-${group.getMaxServers() ?: formatter.empty} servers"
+    private fun scalingText(format: FormatSection, group: Group): String {
+        val scaling = group.scaling ?: return format.empty
+        val servers = "${group.getMinServers()}-${group.getMaxServers() ?: format.empty} servers"
         val mode = scaling.scalingMode() ?: return servers
-        return "$servers, ${StringPrettifier.prettify(mode.name, PrettifyCase.SENTENCE)}"
+        return "$servers, ${Formatter.pretty(mode)}"
     }
 
-    private fun rolloutText(status: RollingRestartStatus?): String = when {
-        status == null -> formatter.empty
-        status.active() -> "Running since ${formatter.date(status.timestamp())}"
+    private fun rolloutText(format: FormatSection, status: RollingRestartStatus?): String = when {
+        status == null -> format.empty
+        status.active() -> "Running since ${Formatter.date(format, status.timestamp())}"
         else -> "Inactive"
     }
 
@@ -139,7 +139,7 @@ class GroupCommand<C : CloudSender>(
                 .literal("start")
                 .required("group", stringParser(), CloudSuggestions.groups(api))
                 .optional("count", integerParser(1, MAX_START_COUNT))
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     startServers(context.sender(), context.get("group"), context.getOrDefault("count", 1))
                 }
                 .permission(Permission.permission(CommandPermissions.GROUP_START))
@@ -148,7 +148,7 @@ class GroupCommand<C : CloudSender>(
     }
 
     private suspend fun startServers(sender: C, groupName: String, count: Int) {
-        val messages = plugin.config
+        val messages = configuration.get()
         val group = findGroup(sender, groupName) ?: return
         if (group.isActive() == false) {
             sender.sendMessage(messages.msg(messages.command.group.error.disabled, tags("group" to group.name)))
@@ -194,7 +194,7 @@ class GroupCommand<C : CloudSender>(
                 .literal("stop")
                 .required("group", stringParser(), CloudSuggestions.groups(api))
                 .optional("ids", stringParser(StringMode.GREEDY), CloudSuggestions.serverIds(api))
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     val sender = context.sender()
                     val group = findGroup(sender, context.get("group")) ?: return@suspendingHandler
                     val ids = context.getOrDefault("ids", null as String?)
@@ -210,7 +210,7 @@ class GroupCommand<C : CloudSender>(
     }
 
     private suspend fun stopAllServers(sender: C, group: Group) {
-        val messages = plugin.config
+        val messages = configuration.get()
         val count = api.group().stopAllServers(group.serverGroupId).await()
         if (count == 0) {
             sender.sendMessage(messages.msg(messages.command.group.error.alreadyEmpty, tags("group" to group.name)))
@@ -220,7 +220,7 @@ class GroupCommand<C : CloudSender>(
     }
 
     private suspend fun stopServers(sender: C, group: Group, input: String) {
-        val messages = plugin.config
+        val messages = configuration.get()
         val ids = input.split(' ', ',').filter { it.isNotBlank() }.map { it.toIntOrNull() }
         if (ids.isEmpty() || null in ids) {
             sender.sendMessage(messages.msg(messages.command.group.error.invalidIds, tags("ids" to input.trim())))
@@ -257,10 +257,10 @@ class GroupCommand<C : CloudSender>(
                 .literal("group")
                 .literal("rollout")
                 .required("group", stringParser(), CloudSuggestions.groups(api))
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     val sender = context.sender()
                     val groupName = context.get<String>("group")
-                    val messages = plugin.config
+                    val messages = configuration.get()
                     val group = findGroup(sender, groupName) ?: return@suspendingHandler
                     if (api.group().getRollingRestartStatus(group.serverGroupId).await().active()) {
                         sender.sendMessage(messages.msg(messages.command.group.rollout.error.alreadyActive, tags("group" to group.name)))
@@ -285,10 +285,10 @@ class GroupCommand<C : CloudSender>(
                 .literal("rollout")
                 .required("group", stringParser(), CloudSuggestions.groups(api))
                 .literal("status")
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     val sender = context.sender()
                     val groupName = context.get<String>("group")
-                    val messages = plugin.config
+                    val messages = configuration.get()
                     val group = findGroup(sender, groupName) ?: return@suspendingHandler
                     val status = api.group().getRollingRestartStatus(group.serverGroupId).await()
                     if (!status.active()) {
@@ -301,8 +301,8 @@ class GroupCommand<C : CloudSender>(
                     sender.sendMessage(messages.msg(messages.command.group.rollout.status.title, tags("group" to group.name)))
                     listOf<Pair<String, Any?>>(
                         "Progress" to "$renewed/${servers.size} servers",
-                        "Running for" to formatter.since(status.timestamp()),
-                        "Started at" to formatter.date(status.timestamp()),
+                        "Running for" to Formatter.since(messages.format, status.timestamp()),
+                        "Started at" to Formatter.date(messages.format, status.timestamp()),
                     ).forEach { (key, value) ->
                         sender.sendMessage(messages.msg(messages.command.group.rollout.status.entry, tags("key" to key, "value" to value)))
                     }
@@ -319,10 +319,10 @@ class GroupCommand<C : CloudSender>(
                 .literal("rollout")
                 .required("group", stringParser(), CloudSuggestions.groups(api))
                 .literal("cancel")
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     val sender = context.sender()
                     val groupName = context.get<String>("group")
-                    val messages = plugin.config
+                    val messages = configuration.get()
                     val group = findGroup(sender, groupName) ?: return@suspendingHandler
                     if (!api.group().getRollingRestartStatus(group.serverGroupId).await().active()) {
                         sender.sendMessage(messages.msg(messages.command.group.rollout.error.notActive, tags("group" to group.name)))
@@ -342,7 +342,7 @@ class GroupCommand<C : CloudSender>(
                 .literal("group")
                 .literal("queue")
                 .required("group", stringParser(), CloudSuggestions.groups(api))
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     showQueue(context.sender(), context.get("group"))
                 }
                 .permission(Permission.permission(CommandPermissions.GROUP_QUEUE))
@@ -357,7 +357,7 @@ class GroupCommand<C : CloudSender>(
                 .literal("queue")
                 .required("group", stringParser(), CloudSuggestions.groups(api))
                 .literal("clear")
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     clearQueue(context.sender(), context.get("group"))
                 }
                 .permission(Permission.permission(CommandPermissions.GROUP_QUEUE))
@@ -366,7 +366,7 @@ class GroupCommand<C : CloudSender>(
     }
 
     private suspend fun showQueue(sender: C, groupName: String) {
-        val messages = plugin.config
+        val messages = configuration.get()
         val group = findGroup(sender, groupName) ?: return
         val queue = ApiUtils.findStartQueue(api, group)
         if (queue == null || queue.starts().isEmpty()) {
@@ -389,8 +389,8 @@ class GroupCommand<C : CloudSender>(
     }
 
     private fun queueEntry(start: GroupStartQueueItem): Component {
-        val messages = plugin.config
-        val date = formatter.date(start.createdAt())
+        val messages = configuration.get()
+        val date = Formatter.date(messages.format, start.createdAt())
         if (start.status() == GroupStartQueueItemStatus.FAILED) {
             val reason = start.failureReason() ?: "unknown reason"
             return messages.msg(messages.command.group.queue.failed, tags("date" to date, "reason" to reason))
@@ -399,7 +399,7 @@ class GroupCommand<C : CloudSender>(
     }
 
     private suspend fun clearQueue(sender: C, groupName: String) {
-        val messages = plugin.config
+        val messages = configuration.get()
         val group = findGroup(sender, groupName) ?: return
         val queued = ApiUtils.getQueuedStarts(api, group)
         if (queued == 0) {
@@ -416,7 +416,7 @@ class GroupCommand<C : CloudSender>(
                 .literal("group")
                 .literal(literal)
                 .required("group", stringParser(), CloudSuggestions.groups(api))
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     setActive(context.sender(), context.get("group"), active)
                 }
                 .permission(Permission.permission(permission))
@@ -425,7 +425,7 @@ class GroupCommand<C : CloudSender>(
     }
 
     private suspend fun setActive(sender: C, groupName: String, active: Boolean) {
-        val messages = plugin.config
+        val messages = configuration.get()
         val activation = messages.command.group.activation
         val group = findGroup(sender, groupName) ?: return
         if (group.isActive() == active) {
@@ -445,7 +445,7 @@ class GroupCommand<C : CloudSender>(
                 .literal("workflow")
                 .required("group", stringParser(), CloudSuggestions.groups(api))
                 .required("workflow", stringParser(), CloudSuggestions.groupWorkflows(api))
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     runWorkflow(context.sender(), context.get("group"), context.get("workflow"))
                 }
                 .permission(Permission.permission(CommandPermissions.GROUP_WORKFLOW))
@@ -454,7 +454,7 @@ class GroupCommand<C : CloudSender>(
     }
 
     private suspend fun runWorkflow(sender: C, groupName: String, workflow: String) {
-        val messages = plugin.config
+        val messages = configuration.get()
         val group = findGroup(sender, groupName) ?: return
         val result = api.group().executeWorkflow(group.serverGroupId, workflow).await()
         if (result.totalServers() == 0) {
@@ -482,7 +482,7 @@ class GroupCommand<C : CloudSender>(
     private suspend fun findGroup(sender: C, groupName: String): Group? {
         val group = ApiUtils.findGroup(api, groupName)
         if (group == null) {
-            val messages = plugin.config
+            val messages = configuration.get()
             sender.sendMessage(messages.msg(messages.command.group.error.notFound, tags("group" to groupName)))
         }
         return group

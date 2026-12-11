@@ -1,12 +1,12 @@
 package app.simplecloud.plugin.placeholders.paper.expansion
 
 import app.simplecloud.plugin.placeholders.shared.BuildConstants
-import app.simplecloud.plugin.placeholders.shared.resolve.PlaceholderResolver
+import app.simplecloud.plugin.placeholders.shared.PlaceholdersPlugin
 import me.clip.placeholderapi.expansion.PlaceholderExpansion
 import org.bukkit.OfflinePlayer
 
 class PlaceholderApiExpansion(
-    private val resolver: PlaceholderResolver,
+    private val placeholders: PlaceholdersPlugin,
 ) : PlaceholderExpansion() {
 
     override fun getIdentifier() = "simplecloud"
@@ -17,5 +17,5 @@ class PlaceholderApiExpansion(
 
     override fun persist() = true
 
-    override fun onRequest(player: OfflinePlayer?, params: String): String? = resolver.resolve(params, player?.uniqueId)
+    override fun onRequest(player: OfflinePlayer?, params: String): String? = placeholders.resolve(params, player?.uniqueId)
 }

@@ -13,6 +13,7 @@ import app.simplecloud.plugin.connection.shared.config.RegistrationConfig
 import app.simplecloud.plugin.connection.shared.config.RegistrationServer
 import app.simplecloud.plugin.connection.shared.connection.ConnectionResolver
 import app.simplecloud.plugin.connection.shared.platform.ConnectionPlatform
+import app.simplecloud.plugin.connection.shared.platform.ConnectionPlayer
 import app.simplecloud.plugin.connection.shared.registration.RegisteredServer
 import app.simplecloud.plugin.connection.shared.registration.ServerRegisterer
 import app.simplecloud.plugin.connection.shared.registration.ServerRegistrations
@@ -35,8 +36,8 @@ class ConnectionPlugin(
     private val commandManager = platform.getCommandManager()
     private val configFiles = listOf("config.yml", "messages.yml", "commands.yml").map { name -> File(dir, name) }
 
-    val connectionConfig = ConfigurationFactory.create(dir, "config.yml", ConnectionConfig())
-    val messageConfig = ConfigurationFactory.create(dir, "messages.yml", MessageConfig())
+    private val connectionConfig = ConfigurationFactory.create(dir, "config.yml", ConnectionConfig())
+    private val messageConfig = ConfigurationFactory.create(dir, "messages.yml", MessageConfig())
     private val commandConfig = ConfigurationFactory.create(dir, "commands.yml", CommandConfig())
 
     private val registrationEnabled = connectionConfig.get().registration.enabled
@@ -44,7 +45,10 @@ class ConnectionPlugin(
     private val statusCache = ServerStatusCache(registrations)
     private val registerer = ServerRegisterer(api, registrations, statusCache, connectionConfig)
 
-    val resolver = ConnectionResolver(platform, statusCache)
+    private val resolver = ConnectionResolver(platform, statusCache)
+
+    val config: ConnectionConfig get() = connectionConfig.get()
+    val messages: MessageConfig get() = messageConfig.get()
 
     fun start() {
         val config = connectionConfig.get()
@@ -58,6 +62,19 @@ class ConnectionPlugin(
         registerAdditionalServers(config.registration)
         logger.info("Starting server registration...")
         registerer.start()
+    }
+
+    fun findJoinTarget(player: ConnectionPlayer, excludedServerNames: Set<String> = emptySet()): String? =
+        resolver.findJoinTarget(config, player, excludedServerNames)
+
+    fun findFallbackTarget(
+        player: ConnectionPlayer,
+        kickedServerName: String?,
+        excludedServerNames: Set<String> = emptySet(),
+    ): String? = resolver.findFallbackTarget(config, player, kickedServerName, excludedServerNames)
+
+    fun executeCommand(player: ConnectionPlayer, command: CommandEntry) {
+        resolver.executeCommand(config, messages, player, command)
     }
 
     fun shutdown() {

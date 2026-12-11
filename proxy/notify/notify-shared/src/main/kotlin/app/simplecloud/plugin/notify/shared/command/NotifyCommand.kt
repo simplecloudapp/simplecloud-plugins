@@ -1,13 +1,17 @@
 package app.simplecloud.plugin.notify.shared.command
 
+import app.simplecloud.api.CloudApi
 import app.simplecloud.api.player.CloudPlayer
 import app.simplecloud.core.shared.command.CloudSender
 import app.simplecloud.core.shared.command.CloudSuggestions
 import app.simplecloud.core.shared.command.CommandExceptionHandler
 import app.simplecloud.core.shared.command.HelpPage
-import app.simplecloud.plugin.notify.shared.NotifyPlugin
+import app.simplecloud.core.shared.config.ConfigurationFactory
+import app.simplecloud.plugin.notify.shared.config.MessageConfig
+import app.simplecloud.plugin.notify.shared.notification.NotificationCache
 import app.simplecloud.plugin.notify.shared.notification.NotificationType
 import app.simplecloud.plugin.notify.shared.utilities.NotifyPermissions
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.future.*
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
@@ -22,12 +26,14 @@ import java.util.UUID
 
 class NotifyCommand<C : CloudSender>(
     private val manager: CommandManager<C>,
-    private val notify: NotifyPlugin,
+    private val api: CloudApi,
+    private val configuration: ConfigurationFactory<MessageConfig>,
+    private val cache: NotificationCache,
+    private val scope: CoroutineScope,
 ) {
 
     private val logger = LoggerFactory.getLogger(NotifyCommand::class.java)
-    private val messages get() = notify.messages.get()
-    private val cache = notify.cache
+    private val messages get() = configuration.get()
 
     private val commands = linkedMapOf(
         "help" to NotifyPermissions.COMMAND_HELP,
@@ -35,16 +41,14 @@ class NotifyCommand<C : CloudSender>(
         "enable [type]" to NotifyPermissions.COMMAND_TOGGLE_SELF,
         "disable [type]" to NotifyPermissions.COMMAND_TOGGLE_SELF,
         "set <player> <true/false> [type]" to NotifyPermissions.COMMAND_TOGGLE_OTHER,
-        "reload config" to NotifyPermissions.COMMAND_RELOAD_CONFIG,
     )
 
     fun register() {
         registerHelp()
-        registerReload()
         registerList()
         registerToggleSelf()
         registerToggleOther()
-        CommandExceptionHandler(manager, notify.messages).register()
+        CommandExceptionHandler(manager, configuration).register()
     }
 
     private fun registerHelp() {
@@ -53,25 +57,12 @@ class NotifyCommand<C : CloudSender>(
         manager.command(root.literal("help").handler { context -> sendHelp(context.sender()) })
     }
 
-    private fun registerReload() {
-        manager.command(
-            manager.commandBuilder("scnotify")
-                .literal("reload").literal("config")
-                .permission(NotifyPermissions.COMMAND_RELOAD_CONFIG)
-                .handler { context ->
-                    val reload = messages.command.reload.config
-                    val message = if (notify.reload()) reload.success else reload.failed
-                    context.sender().sendMessage(messages.msg(message))
-                },
-        )
-    }
-
     private fun registerList() {
         manager.command(
             manager.commandBuilder("scnotify")
                 .literal("list")
                 .permission(NotifyPermissions.COMMAND_TOGGLE_SELF)
-                .suspendingHandler(notify.scope) { context -> sendList(context.sender()) },
+                .suspendingHandler(scope) { context -> sendList(context.sender()) },
         )
     }
 
@@ -81,7 +72,7 @@ class NotifyCommand<C : CloudSender>(
         manager.command(
             root.literal("enable")
                 .optional("type", StringParser.stringParser(), NotifySuggestions.receivableTypes())
-                .suspendingHandler(notify.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     toggleSelf(context.sender(), true, context.optional<String>("type").orElse(null))
                 },
         )
@@ -89,7 +80,7 @@ class NotifyCommand<C : CloudSender>(
         manager.command(
             root.literal("disable")
                 .optional("type", StringParser.stringParser(), NotifySuggestions.receivableTypes())
-                .suspendingHandler(notify.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     toggleSelf(context.sender(), false, context.optional<String>("type").orElse(null))
                 },
         )
@@ -99,11 +90,11 @@ class NotifyCommand<C : CloudSender>(
         manager.command(
             manager.commandBuilder("scnotify")
                 .literal("set")
-                .required("player", StringParser.stringParser(), CloudSuggestions.onlinePlayers(notify.api))
+                .required("player", StringParser.stringParser(), CloudSuggestions.onlinePlayers(api))
                 .required("value", BooleanParser.booleanParser())
                 .optional("type", StringParser.stringParser(), NotifySuggestions.types())
                 .permission(NotifyPermissions.COMMAND_TOGGLE_OTHER)
-                .suspendingHandler(notify.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     toggleOther(
                         context.sender(),
                         context.get("player"),
@@ -197,7 +188,7 @@ class NotifyCommand<C : CloudSender>(
         }
 
         val target = try {
-            notify.api.player().find(playerName).await().orElse(null)
+            api.player().find(playerName).await().orElse(null)
         } catch (e: Exception) {
             logger.error("Failed to load player '$playerName'", e)
             sender.sendMessage(messages.msg(messages.command.error.storageUnavailable))

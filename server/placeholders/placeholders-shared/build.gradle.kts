@@ -8,4 +8,5 @@ dependencies {
     implementation(libs.caffeine)
 
     testImplementation(libs.simplecloud.api.testing)
+    testImplementation(libs.slf4j.api)
 }

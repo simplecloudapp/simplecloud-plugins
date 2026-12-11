@@ -6,7 +6,6 @@ import app.simplecloud.npc.common.editor.PromptFormat
 import app.simplecloud.npc.common.editor.PromptResult
 import app.simplecloud.npc.common.editor.PromptTokens
 import app.simplecloud.npc.common.editor.core.back
-import app.simplecloud.npc.common.editor.core.toggle
 import app.simplecloud.npc.common.editor.inventory.InventoryConfirmPurpose
 import app.simplecloud.npc.common.editor.inventory.InventoryEditorContext
 import app.simplecloud.npc.common.editor.inventory.InventoryEditorScreen

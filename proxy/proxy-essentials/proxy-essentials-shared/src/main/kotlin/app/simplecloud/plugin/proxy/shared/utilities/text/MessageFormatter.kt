@@ -53,7 +53,6 @@ class MessageFormatter(
             Placeholder.unparsed("max_players", maxPlayers.toString()),
             getDateTimeResolver("date", format.date),
             getDateTimeResolver("time", format.time),
-            getEnvironmentResolver(),
             SmallCapsTag.resolver,
         )
     }
@@ -70,11 +69,5 @@ class MessageFormatter(
         ->
         val pattern = if (arguments.hasNext()) arguments.pop().value() else defaultPattern
         Tag.selfClosingInserting(Component.text(LocalDateTime.now().format(DateTimeFormatter.ofPattern(pattern))))
-    }
-
-    private fun getEnvironmentResolver(): TagResolver = TagResolver.resolver("env") { arguments, _ ->
-        val name = arguments.popOr("env name expected").value()
-        val default = if (arguments.hasNext()) arguments.pop().value() else ""
-        Tag.preProcessParsed(System.getenv(name) ?: default)
     }
 }

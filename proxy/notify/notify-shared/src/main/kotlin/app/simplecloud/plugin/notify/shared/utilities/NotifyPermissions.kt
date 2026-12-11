@@ -15,7 +15,6 @@ object NotifyPermissions {
     const val PERSISTENT_SERVER_DELETED = "notify.state.persistent-server.deleted"
 
     const val COMMAND_HELP = "simplecloud.command.notify.help"
-    const val COMMAND_RELOAD_CONFIG = "simplecloud.command.notify.reload.config"
     const val COMMAND_TOGGLE_SELF = "simplecloud.command.notify.toggle.self"
     const val COMMAND_TOGGLE_OTHER = "simplecloud.command.notify.toggle.other"
 }
