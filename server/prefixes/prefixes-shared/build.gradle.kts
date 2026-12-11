@@ -6,7 +6,6 @@ plugins {
 dependencies {
     api(projects.server.prefixes.prefixesApi)
     api(projects.core.coreShared)
-    compileOnly(libs.simplecloud.api)
     compileOnly(libs.bundles.adventure)
     compileOnly(libs.adventure.text.serializer.gson)
     compileOnly(libs.slf4j.api)

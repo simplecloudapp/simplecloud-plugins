@@ -19,10 +19,10 @@ enum class SignRule {
 
             OFFLINE -> false
 
-            MAINTENANCE -> server.properties["maintenance"]?.toString().toBoolean() ||
-                server.properties["joinstate"]?.toString() == "maintenance"
+            MAINTENANCE -> server.properties?.get("maintenance")?.toString().toBoolean() ||
+                server.properties?.get("joinstate")?.toString() == "maintenance"
 
-            FULL -> server.playerCount == server.maxPlayers
+            FULL -> server.maxPlayers > 0 && server.playerCount >= server.maxPlayers
 
             EMPTY -> server.state == ServerState.AVAILABLE && server.playerCount == 0
 

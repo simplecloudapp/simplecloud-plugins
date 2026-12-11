@@ -18,7 +18,7 @@ motd:
   # Wrap a line in <center>...</center> to center it using vanilla font metrics.
   layouts:
     - name: public
-      line1: '<center><brand>ꜱɪᴍᴘʟᴇᴄʟᴏᴜᴅ</center>'
+      line1: '<center><brand><smallcaps><env:SIMPLECLOUD_NETWORK_DISPLAY_NAME:SimpleCloud></smallcaps></center>'
       line2: '<center><muted>A network powered by simplecloud.app</center>'
 
 server-icon:

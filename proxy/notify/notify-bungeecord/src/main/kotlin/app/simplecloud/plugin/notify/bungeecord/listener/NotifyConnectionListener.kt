@@ -1,5 +1,6 @@
 package app.simplecloud.plugin.notify.bungeecord.listener
 
+import app.simplecloud.core.bungeecord.command.BungeeCloudSender
 import app.simplecloud.plugin.notify.shared.NotifyPlugin
 import net.md_5.bungee.api.event.PlayerDisconnectEvent
 import net.md_5.bungee.api.event.PostLoginEvent
@@ -12,7 +13,7 @@ class NotifyConnectionListener(
 
     @EventHandler
     fun onPostLogin(event: PostLoginEvent) {
-        notify.onPlayerJoin(event.player.uniqueId)
+        notify.onPlayerJoin(BungeeCloudSender(event.player))
     }
 
     @EventHandler

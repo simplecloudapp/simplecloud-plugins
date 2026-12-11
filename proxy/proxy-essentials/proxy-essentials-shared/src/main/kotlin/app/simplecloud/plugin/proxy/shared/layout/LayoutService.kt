@@ -3,18 +3,18 @@ package app.simplecloud.plugin.proxy.shared.layout
 import app.simplecloud.api.CloudApi
 import app.simplecloud.api.event.Subscription
 import app.simplecloud.api.server.ServerState
-import app.simplecloud.plugin.core.shared.config.ConfigurationFactory
+import app.simplecloud.core.shared.config.ConfigurationFactory
 import app.simplecloud.plugin.proxy.shared.config.LayoutConfig
 import app.simplecloud.plugin.proxy.shared.config.MotdEntry
 import app.simplecloud.plugin.proxy.shared.config.MotdUpdateType
 import app.simplecloud.plugin.proxy.shared.config.ProxyEssentialsConfig
 import app.simplecloud.plugin.proxy.shared.joinstate.JoinStateService
-import kotlinx.coroutines.future.await
+import kotlinx.coroutines.future.*
 import org.slf4j.LoggerFactory
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.random.Random
+import kotlin.random.*
 
 class LayoutService(
     private val api: CloudApi,
@@ -25,25 +25,41 @@ class LayoutService(
 
     private val logger = LoggerFactory.getLogger(LayoutService::class.java)
     private val localLayout = AtomicReference<String?>()
+    private val serverLayout = AtomicReference<String?>()
+    private val groupLayout = AtomicReference<String?>()
     private val pingCounters = ConcurrentHashMap<String, AtomicInteger>()
     private val subscriptions: MutableList<Subscription> = mutableListOf()
 
     suspend fun start() {
         val server = api.server().currentServer.await()
-        val groupName = server.group?.name
-        val groupLayout = if (groupName == null) null else getGroupLayout(groupName)
-        localLayout.set(readLayout(server.properties) ?: groupLayout)
+        val group = server.group
+        serverLayout.set(readLayout(server.properties))
+        groupLayout.set(if (group == null) null else getGroupLayout(group.name))
+        localLayout.set(serverLayout.get() ?: groupLayout.get())
 
         subscriptions.add(
             api.event().server().onUpdated { event ->
                 if (event.serverId != server.serverId) return@onUpdated
-
-                val layout = readLayout(event.server.properties)
-                if (layout != null && localLayout.getAndSet(layout) != layout) {
-                    logger.info("Layout changed to '$layout'")
-                }
+                serverLayout.set(readLayout(event.server.properties))
+                updateLocalLayout()
             },
         )
+
+        if (group == null) return
+        subscriptions.add(
+            api.event().group().onUpdated { event ->
+                if (event.serverGroupId != group.serverGroupId) return@onUpdated
+                groupLayout.set(readLayout(event.group.properties))
+                updateLocalLayout()
+            },
+        )
+    }
+
+    private fun updateLocalLayout() {
+        val layout = serverLayout.get() ?: groupLayout.get()
+        if (localLayout.getAndSet(layout) != layout) {
+            logger.info("Layout changed to '${layout ?: config.get().initialLayout}'")
+        }
     }
 
     fun stop() {

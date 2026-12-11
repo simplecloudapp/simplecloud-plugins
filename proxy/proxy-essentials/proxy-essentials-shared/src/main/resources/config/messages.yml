@@ -63,7 +63,6 @@ command:
     hover: '<highlight><description><br><muted>Usage: <highlight><usage><br><br><interactive>Click to type this command'
     # Shown next to each command and in its hover, keyed by the usage without /scproxy.
     descriptions:
-      'reload': 'Reload the configuration'
       'joinstate list': 'List the join states of all groups'
       'joinstate info': 'Show the join state of this server'
       'joinstate info <group|ps> <target> [id]': 'Show the join state of a target'
@@ -75,11 +74,6 @@ command:
   invalid-target-type: '<prefix> <error>Use group or ps as the target type.'
   persistent-server-id: '<prefix> <error>Persistent servers don''t have an id.'
   target-not-found: '<prefix> <error>Target <target> was not found.'
-
-  reload:
-    start: '<prefix> <info>Reloading the proxy configuration.'
-    success: '<prefix> <success>Reloaded the proxy configuration!'
-    failure: '<prefix> <error>Couldn''t reload the proxy configuration because <reason>.'
 
   join-state:
     server:

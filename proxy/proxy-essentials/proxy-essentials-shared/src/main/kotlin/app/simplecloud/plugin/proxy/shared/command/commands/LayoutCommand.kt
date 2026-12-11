@@ -1,11 +1,17 @@
 package app.simplecloud.plugin.proxy.shared.command.commands
 
 import app.simplecloud.api.CloudApi
-import app.simplecloud.plugin.core.shared.command.CloudSender
-import app.simplecloud.plugin.core.shared.command.CloudSuggestions
-import app.simplecloud.plugin.proxy.shared.ProxyEssentials
+import app.simplecloud.core.shared.command.CloudSender
+import app.simplecloud.core.shared.command.CloudSuggestions
+import app.simplecloud.core.shared.config.ConfigurationFactory
+import app.simplecloud.plugin.proxy.shared.config.MessageConfig
+import app.simplecloud.plugin.proxy.shared.config.ProxyEssentialsConfig
+import app.simplecloud.plugin.proxy.shared.joinstate.JoinStateService
+import app.simplecloud.plugin.proxy.shared.layout.LayoutRepository
+import app.simplecloud.plugin.proxy.shared.layout.LayoutService
 import app.simplecloud.plugin.proxy.shared.utilities.CommandPermissions
-import kotlinx.coroutines.future.await
+import app.simplecloud.plugin.proxy.shared.utilities.text.MessageFormatter
+import kotlinx.coroutines.future.*
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
 import org.incendo.cloud.CommandManager
 import org.incendo.cloud.context.CommandContext
@@ -18,7 +24,12 @@ import org.slf4j.LoggerFactory
 
 class LayoutCommand<C : CloudSender>(
     private val api: CloudApi,
-    private val plugin: ProxyEssentials,
+    private val config: ConfigurationFactory<ProxyEssentialsConfig>,
+    private val messages: ConfigurationFactory<MessageConfig>,
+    private val joinStateService: JoinStateService,
+    private val layoutService: LayoutService,
+    private val layoutRepository: LayoutRepository,
+    private val formatter: MessageFormatter,
     private val manager: CommandManager<C>,
 ) {
 
@@ -53,7 +64,7 @@ class LayoutCommand<C : CloudSender>(
             manager.commandBuilder("scproxy")
                 .literal("layout")
                 .literal("info")
-                .handler { context -> sendInfo(context.sender(), "default", plugin.config.get().initialLayout) }
+                .handler { context -> sendInfo(context.sender(), "default", config.get().initialLayout) }
                 .permission(Permission.permission(CommandPermissions.LAYOUT_INFO))
                 .build(),
         )
@@ -71,15 +82,15 @@ class LayoutCommand<C : CloudSender>(
                             return@suspendingHandler
                         }
 
-                        val config = plugin.config.get()
-                        val state = plugin.joinStateService.getGroupState(groupName)
+                        val config = config.get()
+                        val state = joinStateService.getGroupState(groupName)
                         val forcedLayout = config.joinstates.find { it.name == state }?.forcedMotdLayout
                         val layout =
-                            forcedLayout ?: plugin.layoutService.getGroupLayout(groupName) ?: config.initialLayout
+                            forcedLayout ?: layoutService.getGroupLayout(groupName) ?: config.initialLayout
                         sendInfo(sender, groupName, layout)
                     } catch (e: Exception) {
                         logger.error("Could not load the layout of group '$groupName'", e)
-                        sender.sendMessage(plugin.messageFormatter.format(plugin.messages.get().command.failure))
+                        sender.sendMessage(formatter.format(messages.get().command.failure))
                     }
                 }
                 .permission(Permission.permission(CommandPermissions.LAYOUT_INFO))
@@ -97,17 +108,17 @@ class LayoutCommand<C : CloudSender>(
                     "layout",
                     stringParser(),
                     SuggestionProvider.blocking { _, _ ->
-                        plugin.layoutRepository.getNames().map { Suggestion.suggestion(it) }
+                        layoutRepository.getNames().map { Suggestion.suggestion(it) }
                     },
                 )
                 .suspendingHandler { context ->
                     val sender = context.sender()
                     val groupName = context.get<String>("group")
                     val layout = context.get<String>("layout")
-                    val messages = plugin.messages.get().command.layout.set
+                    val messages = messages.get().command.layout.set
 
-                    if (plugin.layoutRepository.find(layout) == null) {
-                        sender.sendMessage(plugin.messageFormatter.format(messages.updateFailure))
+                    if (layoutRepository.find(layout) == null) {
+                        sender.sendMessage(formatter.format(messages.updateFailure))
                         return@suspendingHandler
                     }
 
@@ -117,16 +128,16 @@ class LayoutCommand<C : CloudSender>(
                             return@suspendingHandler
                         }
 
-                        if (plugin.layoutService.getGroupLayout(groupName) == layout) {
-                            sender.sendMessage(plugin.messageFormatter.format(messages.updateNoChange))
+                        if (layoutService.getGroupLayout(groupName) == layout) {
+                            sender.sendMessage(formatter.format(messages.updateNoChange))
                             return@suspendingHandler
                         }
 
-                        plugin.layoutService.setGroupLayout(groupName, layout)
-                        sender.sendMessage(plugin.messageFormatter.format(messages.updateSuccess))
+                        layoutService.setGroupLayout(groupName, layout)
+                        sender.sendMessage(formatter.format(messages.updateSuccess))
                     } catch (e: Exception) {
                         logger.error("Could not set the layout of group '$groupName' to '$layout'", e)
-                        sender.sendMessage(plugin.messageFormatter.format(messages.updateFailure))
+                        sender.sendMessage(formatter.format(messages.updateFailure))
                     }
                 }
                 .permission(Permission.permission(CommandPermissions.LAYOUT_SET))
@@ -136,26 +147,26 @@ class LayoutCommand<C : CloudSender>(
 
     private fun sendHelp(context: CommandContext<C>) {
         val sender = context.sender()
-        val help = plugin.messages.get().command.layout.help
+        val help = messages.get().command.layout.help
         val commands = listOf(
             "layout info [group]",
             "layout set <group> <layout>",
         )
 
-        sender.sendMessage(plugin.messageFormatter.format(help.header))
-        plugin.messageFormatter.formatHelp(help, commands).forEach(sender::sendMessage)
+        sender.sendMessage(formatter.format(help.header))
+        formatter.formatHelp(help, commands).forEach(sender::sendMessage)
     }
 
     private suspend fun groupExists(groupName: String): Boolean = api.group().findGroupByName(groupName).await().isPresent
 
-    private fun groupNotFound(groupName: String) = plugin.messageFormatter.format(
-        plugin.messages.get().command.targetNotFound,
+    private fun groupNotFound(groupName: String) = formatter.format(
+        messages.get().command.targetNotFound,
         Placeholder.unparsed("target", groupName),
     )
 
     private fun sendInfo(sender: C, groupName: String, layout: String) {
-        val info = plugin.messages.get().command.layout.info
-        sender.sendMessage(plugin.messageFormatter.format(info.header, Placeholder.unparsed("group", groupName)))
-        sender.sendMessage(plugin.messageFormatter.format(info.entry, Placeholder.unparsed("layout", layout)))
+        val info = messages.get().command.layout.info
+        sender.sendMessage(formatter.format(info.header, Placeholder.unparsed("group", groupName)))
+        sender.sendMessage(formatter.format(info.entry, Placeholder.unparsed("layout", layout)))
     }
 }

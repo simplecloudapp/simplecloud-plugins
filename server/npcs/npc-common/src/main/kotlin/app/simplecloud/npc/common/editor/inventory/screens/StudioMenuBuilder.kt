@@ -6,7 +6,6 @@ import app.simplecloud.npc.common.editor.PromptPlaceholder
 import app.simplecloud.npc.common.editor.PromptResult
 import app.simplecloud.npc.common.editor.PromptTokens
 import app.simplecloud.npc.common.editor.core.back
-import app.simplecloud.npc.common.editor.core.toggle
 import app.simplecloud.npc.common.editor.inventory.CanvasMode
 import app.simplecloud.npc.common.editor.inventory.ClickSummary
 import app.simplecloud.npc.common.editor.inventory.InventoryEditorContext
@@ -24,11 +23,9 @@ import app.simplecloud.npc.common.editor.ui.Layout
 import app.simplecloud.npc.common.editor.ui.Palette
 import app.simplecloud.npc.common.editor.ui.Stepper
 import app.simplecloud.npc.common.editor.ui.Ui
-import app.simplecloud.npc.common.inventory.ItemClickActions
 import app.simplecloud.npc.common.inventory.view.HeadOwners
 import app.simplecloud.npc.common.inventory.view.ItemIconResolver
 import app.simplecloud.npc.common.item.NpcItem
-import app.simplecloud.npc.common.text.Msg
 import app.simplecloud.npc.common.utils.SkinInput
 import app.simplecloud.npc.core.interaction.PlayerInteraction
 import app.simplecloud.npc.core.inventory.InventoryConfiguration

@@ -1,7 +1,7 @@
 package app.simplecloud.plugin.notify.shared.notification
 
 import app.simplecloud.api.server.ServerState
-import app.simplecloud.plugin.core.shared.command.CloudSender
+import app.simplecloud.core.shared.command.CloudSender
 import app.simplecloud.plugin.notify.shared.utilities.NotifyPermissions
 
 enum class NotificationType(
@@ -13,6 +13,7 @@ enum class NotificationType(
     SERVER_AVAILABLE("server.available", NotifyPermissions.SERVER_AVAILABLE),
     SERVER_STOPPING("server.stopping", NotifyPermissions.SERVER_STOPPING),
     SERVER_STOPPED("server.stopped", NotifyPermissions.SERVER_STOPPED),
+    SERVER_CRASHED("server.crashed", NotifyPermissions.SERVER_CRASHED),
     GROUP_CREATED("group.created", NotifyPermissions.GROUP_CREATED),
     GROUP_DELETED("group.deleted", NotifyPermissions.GROUP_DELETED),
     PERSISTENT_SERVER_CREATED("persistent-server.created", NotifyPermissions.PERSISTENT_SERVER_CREATED),

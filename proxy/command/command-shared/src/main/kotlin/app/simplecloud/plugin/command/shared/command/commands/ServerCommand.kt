@@ -1,26 +1,33 @@
 package app.simplecloud.plugin.command.shared.command.commands
 
 import app.simplecloud.api.CloudApi
+import app.simplecloud.api.group.Group
 import app.simplecloud.api.server.Server
-import app.simplecloud.api.server.ServerState
-import app.simplecloud.plugin.command.shared.CommandPlugin
+import app.simplecloud.core.shared.adventure.tags
+import app.simplecloud.core.shared.command.CloudSender
+import app.simplecloud.core.shared.command.CloudSuggestions
+import app.simplecloud.core.shared.command.ListPage
+import app.simplecloud.core.shared.config.ConfigurationFactory
+import app.simplecloud.core.shared.controller.ApiUtils
+import app.simplecloud.core.shared.controller.getDisplayName
+import app.simplecloud.core.shared.controller.isRunning
+import app.simplecloud.core.shared.controller.isStopped
+import app.simplecloud.plugin.command.shared.config.MessageConfig
 import app.simplecloud.plugin.command.shared.utilities.CommandPermissions
-import app.simplecloud.plugin.core.shared.adventure.tags
-import app.simplecloud.plugin.core.shared.command.CloudSender
-import app.simplecloud.plugin.core.shared.command.CloudSuggestions
-import app.simplecloud.plugin.core.shared.controller.ApiUtils
-import app.simplecloud.plugin.core.shared.pretty.PrettifyCase
-import app.simplecloud.plugin.core.shared.pretty.StringPrettifier
-import kotlinx.coroutines.future.await
+import app.simplecloud.plugin.command.shared.utilities.Formatter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.future.*
 import org.incendo.cloud.CommandManager
 import org.incendo.cloud.kotlin.coroutines.extension.suspendingHandler
 import org.incendo.cloud.parser.standard.IntegerParser.integerParser
+import org.incendo.cloud.parser.standard.StringParser.StringMode
 import org.incendo.cloud.parser.standard.StringParser.stringParser
 import org.incendo.cloud.permission.Permission
 
 class ServerCommand<C : CloudSender>(
     private val api: CloudApi,
-    private val plugin: CommandPlugin,
+    private val configuration: ConfigurationFactory<MessageConfig>,
+    private val scope: CoroutineScope,
     private val manager: CommandManager<C>,
 ) {
 
@@ -29,6 +36,8 @@ class ServerCommand<C : CloudSender>(
         registerInfo()
         registerStart()
         registerStop()
+        registerCommand()
+        registerWorkflow()
     }
 
     private fun registerList() {
@@ -37,29 +46,36 @@ class ServerCommand<C : CloudSender>(
                 .literal("server")
                 .literal("list")
                 .optional("group", stringParser(), CloudSuggestions.groups(api))
-                .suspendingHandler(plugin.scope) { context ->
+                .optional("page", integerParser(1))
+                .suspendingHandler(scope) { context ->
                     val sender = context.sender()
-                    val groupName = context.getOrDefault("group", null as String?)
-                    val messages = plugin.messageConfiguration
+                    val groupArgument = context.getOrDefault("group", null as String?)
+                    val isPage = isPageArgument(groupArgument)
+                    val groupName = if (isPage) null else groupArgument
+                    val requestedPage = if (isPage) groupArgument?.toIntOrNull() ?: 1 else context.getOrDefault("page", 1)
+                    val messages = configuration.get()
                     val servers = if (groupName == null) {
-                        api.server().allServers.await().filter { it.state != ServerState.STOPPED }
+                        api.server().allServers.await().filter { !it.isStopped() }
                     } else {
-                        val group = ApiUtils.findGroup(api, groupName)
-                        if (group == null) {
-                            sender.sendMessage(messages.msg(messages.command.group.error.notFound, tags("group" to groupName)))
-                            return@suspendingHandler
-                        }
-                        api.server().getServersByGroup(group.name).await().filter { it.state != ServerState.STOPPED }
+                        val group = findGroup(sender, groupName) ?: return@suspendingHandler
+                        api.server().getServersByGroup(group.name).await().filter { !it.isStopped() }
                     }
                     if (servers.isEmpty()) {
                         sender.sendMessage(messages.msg(messages.command.server.list.empty))
                         return@suspendingHandler
                     }
+                    val pages = ListPage.count(servers.size)
+                    val page = requestedPage.coerceIn(1, pages)
                     sender.sendMessage(messages.msg(messages.command.server.list.title, tags("count" to servers.size)))
-                    servers.forEach { server ->
-                        val serverName = displayName(server)
-                        val value = "${server.playerCount ?: 0}/${server.maxPlayers}, ${server.state.name.lowercase()}"
+                    ListPage.entries(servers.sortedBy { it.getDisplayName().lowercase() }, page).forEach { server ->
+                        val serverName = server.getDisplayName()
+                        val state = Formatter.pretty(server.state)
+                        val value = "${Formatter.players(messages.format, server.playerCount, server.maxPlayers)}, $state"
                         sender.sendMessage(messages.msg(messages.command.server.list.entry, tags("server" to serverName, "value" to value)))
+                    }
+                    if (pages > 1) {
+                        val command = listOfNotNull("/cloud server list", groupName, "<page>").joinToString(" ")
+                        sender.sendMessage(ListPage.footer(messages, messages.command.page, page, pages, command))
                     }
                 }
                 .permission(Permission.permission(CommandPermissions.SERVER_LIST))
@@ -67,45 +83,36 @@ class ServerCommand<C : CloudSender>(
         )
     }
 
-    private fun displayName(server: Server): String {
-        val groupName = server.group?.name
-        val persistentServerName = server.persistentServer?.name
-        return when {
-            !groupName.isNullOrBlank() -> "$groupName-${server.numericalId}"
-            !server.serverGroupId.isNullOrBlank() -> "${server.serverGroupId}-${server.numericalId}"
-            !persistentServerName.isNullOrBlank() -> persistentServerName
-            !server.persistentServerId.isNullOrBlank() -> server.persistentServerId
-            else -> server.serverId
-        }
-    }
-
     private fun registerInfo() {
         manager.command(
             manager.commandBuilder("cloud", "sc", "simplecloud")
                 .literal("server")
                 .literal("info")
-                .required("group", stringParser(), CloudSuggestions.groups(api))
-                .required("id", integerParser(1), CloudSuggestions.serverIds(api))
-                .suspendingHandler(plugin.scope) { context ->
+                .required("server", stringParser(), CloudSuggestions.servers(api))
+                .suspendingHandler(scope) { context ->
                     val sender = context.sender()
-                    val groupName = context.get<String>("group")
-                    val id = context.get<Int>("id")
-                    val messages = plugin.messageConfiguration
-                    val group = ApiUtils.findGroup(api, groupName)
-                    if (group == null) {
-                        sender.sendMessage(messages.msg(messages.command.group.error.notFound, tags("group" to groupName)))
-                        return@suspendingHandler
+                    val server = findServer(sender, context.get("server")) ?: return@suspendingHandler
+                    val messages = configuration.get()
+                    val cpuUsage = server.cpuUsage
+                    val memoryUsage = server.memoryUsage
+                    val heapUsage = server.heapUsage
+                    val ip = server.ip
+                    sender.sendMessage(messages.msg(messages.command.server.info.title, tags("server" to server.getDisplayName())))
+                    listOf<Pair<String, Any?>>(
+                        "State" to Formatter.pretty(server.state),
+                        "Address" to if (ip == null) messages.format.empty else "$ip:${server.port ?: messages.format.empty}",
+                        "Serverhost" to (server.serverhostId ?: messages.format.empty),
+                        "Players" to Formatter.players(messages.format, server.playerCount, server.maxPlayers),
+                        "Memory" to Formatter.memory(messages.format, server.minMemory, server.maxMemory),
+                        "Memory usage" to if (memoryUsage == null) messages.format.empty else Formatter.megabytes(memoryUsage),
+                        "Heap usage" to if (heapUsage == null) messages.format.empty else Formatter.megabytes(heapUsage),
+                        "CPU usage" to if (cpuUsage == null) messages.format.empty else Formatter.percent(cpuUsage),
+                        "Uptime" to Formatter.since(messages.format, server.createdAt()),
+                        "Last activity" to Formatter.date(messages.format, server.lastActivity()),
+                        "Blueprint" to (server.blueprint?.name ?: messages.format.empty),
+                    ).forEach { (key, value) ->
+                        sender.sendMessage(messages.msg(messages.command.server.info.entry, tags("key" to key, "value" to value)))
                     }
-                    val server = api.server().findServerByNumericalId(group.name, id).await().orElse(null)
-                    if (server == null) {
-                        sender.sendMessage(messages.msg(messages.command.server.error.notFound, tags("group" to group.name, "id" to id)))
-                        return@suspendingHandler
-                    }
-                    val serverName = "${group.name}-$id"
-                    sender.sendMessage(messages.msg(messages.command.server.info.title, tags("server" to serverName)))
-                    sender.sendMessage(messages.msg(messages.command.server.info.entry, tags("key" to "State", "value" to StringPrettifier.prettify(server.state.name, PrettifyCase.SENTENCE))))
-                    sender.sendMessage(messages.msg(messages.command.server.info.entry, tags("key" to "Memory", "value" to "${server.minMemory}-${server.maxMemory} MB")))
-                    sender.sendMessage(messages.msg(messages.command.server.info.entry, tags("key" to "Players", "value" to "${server.playerCount ?: 0}/${server.maxPlayers}")))
                 }
                 .permission(Permission.permission(CommandPermissions.SERVER_INFO))
                 .build(),
@@ -118,25 +125,17 @@ class ServerCommand<C : CloudSender>(
                 .literal("server")
                 .literal("start")
                 .required("group", stringParser(), CloudSuggestions.groups(api))
-                .suspendingHandler(plugin.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     val sender = context.sender()
                     val groupName = context.get<String>("group")
-                    val messages = plugin.messageConfiguration
-                    val group = ApiUtils.findGroup(api, groupName)
-                    if (group == null) {
-                        sender.sendMessage(messages.msg(messages.command.group.error.notFound, tags("group" to groupName)))
+                    val messages = configuration.get()
+                    val group = findGroup(sender, groupName) ?: return@suspendingHandler
+                    if (group.isActive() == false) {
+                        sender.sendMessage(messages.msg(messages.command.group.error.disabled, tags("group" to group.name)))
                         return@suspendingHandler
                     }
-                    runCatching { api.group().requestServerStart(group).await() }
-                        .onSuccess { sender.sendMessage(messages.msg(messages.command.server.start.requested, tags("group" to group.name))) }
-                        .onFailure {
-                            sender.sendMessage(
-                                messages.msg(
-                                    messages.command.server.error.startFailed,
-                                    tags("group" to group.name, "reason" to ApiUtils.reason(it)),
-                                ),
-                            )
-                        }
+                    api.group().requestServerStart(group).await()
+                    sender.sendMessage(messages.msg(messages.command.server.start.requested, tags("group" to group.name)))
                 }
                 .permission(Permission.permission(CommandPermissions.SERVER_START))
                 .build(),
@@ -148,40 +147,105 @@ class ServerCommand<C : CloudSender>(
             manager.commandBuilder("cloud", "sc", "simplecloud")
                 .literal("server")
                 .literal("stop")
-                .required("group", stringParser(), CloudSuggestions.groups(api))
-                .required("id", integerParser(1), CloudSuggestions.serverIds(api))
-                .suspendingHandler(plugin.scope) { context ->
+                .required("server", stringParser(), CloudSuggestions.servers(api))
+                .suspendingHandler(scope) { context ->
                     val sender = context.sender()
-                    val groupName = context.get<String>("group")
-                    val id = context.get<Int>("id")
-                    val messages = plugin.messageConfiguration
-                    val group = ApiUtils.findGroup(api, groupName)
-                    if (group == null) {
-                        sender.sendMessage(messages.msg(messages.command.group.error.notFound, tags("group" to groupName)))
+                    val messages = configuration.get()
+                    val server = findServer(sender, context.get("server")) ?: return@suspendingHandler
+                    val serverTags = tags("server" to server.getDisplayName())
+                    if (!server.isRunning()) {
+                        sender.sendMessage(messages.msg(messages.command.server.error.alreadyStopping, serverTags))
                         return@suspendingHandler
                     }
-                    val server = api.server().findServerByNumericalId(group.name, id).await().orElse(null)
-                    if (server == null) {
-                        sender.sendMessage(messages.msg(messages.command.server.error.notFound, tags("group" to group.name, "id" to id)))
-                        return@suspendingHandler
-                    }
-                    if (server.state == ServerState.STOPPING || server.state == ServerState.CLEANUP || server.state == ServerState.STOPPED) {
-                        sender.sendMessage(messages.msg(messages.command.server.error.alreadyStopping, tags("group" to group.name, "id" to id)))
-                        return@suspendingHandler
-                    }
-                    runCatching { api.server().stopServer(server.serverId).await() }
-                        .onSuccess { sender.sendMessage(messages.msg(messages.command.server.stop.success, tags("group" to group.name, "id" to id))) }
-                        .onFailure {
-                            sender.sendMessage(
-                                messages.msg(
-                                    messages.command.server.error.stopFailed,
-                                    tags("group" to group.name, "id" to id, "reason" to ApiUtils.reason(it)),
-                                ),
-                            )
-                        }
+                    api.server().stopServer(server.serverId).await()
+                    val restarts = server.persistentServer?.isActive() == true
+                    val message = if (restarts) messages.command.server.stop.restarting else messages.command.server.stop.success
+                    sender.sendMessage(messages.msg(message, serverTags))
                 }
                 .permission(Permission.permission(CommandPermissions.SERVER_STOP))
                 .build(),
         )
+    }
+
+    private fun registerCommand() {
+        manager.command(
+            manager.commandBuilder("cloud", "sc", "simplecloud")
+                .literal("server")
+                .literal("command")
+                .required("server", stringParser(), CloudSuggestions.servers(api))
+                .required("command", stringParser(StringMode.GREEDY))
+                .suspendingHandler(scope) { context ->
+                    val sender = context.sender()
+                    val command = context.get<String>("command").trim().removePrefix("/")
+                    val messages = configuration.get()
+                    val server = findServer(sender, context.get("server")) ?: return@suspendingHandler
+                    if (!server.isRunning()) {
+                        sender.sendMessage(messages.msg(messages.command.server.error.notRunning, tags("server" to server.getDisplayName())))
+                        return@suspendingHandler
+                    }
+                    val tags = tags("server" to server.getDisplayName(), "command" to command)
+                    if (command.isBlank()) {
+                        sender.sendMessage(messages.msg(messages.command.server.error.commandEmpty, tags))
+                        return@suspendingHandler
+                    }
+                    api.server().sendCommand(server.serverId, command).await()
+                    sender.sendMessage(messages.msg(messages.command.server.command.success, tags))
+                }
+                .permission(Permission.permission(CommandPermissions.SERVER_COMMAND))
+                .build(),
+        )
+    }
+
+    private fun registerWorkflow() {
+        manager.command(
+            manager.commandBuilder("cloud", "sc", "simplecloud")
+                .literal("server")
+                .literal("workflow")
+                .required("server", stringParser(), CloudSuggestions.servers(api))
+                .required("workflow", stringParser(), CloudSuggestions.serverWorkflows(api))
+                .suspendingHandler(scope) { context ->
+                    val sender = context.sender()
+                    val workflow = context.get<String>("workflow")
+                    val messages = configuration.get()
+                    val server = findServer(sender, context.get("server")) ?: return@suspendingHandler
+                    if (!server.isRunning()) {
+                        sender.sendMessage(messages.msg(messages.command.server.error.notRunning, tags("server" to server.getDisplayName())))
+                        return@suspendingHandler
+                    }
+                    val result = api.server().executeWorkflow(server.serverId, workflow).await()
+                    val workflowTags = tags(
+                        "server" to server.getDisplayName(),
+                        "workflow" to workflow,
+                        "reason" to (result.errorMessage() ?: "an unknown error occurred"),
+                    )
+                    val message = if (result.success()) messages.command.server.workflow.success else messages.command.server.workflow.failed
+                    sender.sendMessage(messages.msg(message, workflowTags))
+                }
+                .permission(Permission.permission(CommandPermissions.SERVER_WORKFLOW))
+                .build(),
+        )
+    }
+
+    private suspend fun isPageArgument(argument: String?): Boolean {
+        if (argument == null || argument.toIntOrNull() == null) return false
+        return ApiUtils.findGroup(api, argument) == null
+    }
+
+    private suspend fun findGroup(sender: C, groupName: String): Group? {
+        val group = ApiUtils.findGroup(api, groupName)
+        if (group == null) {
+            val messages = configuration.get()
+            sender.sendMessage(messages.msg(messages.command.group.error.notFound, tags("group" to groupName)))
+        }
+        return group
+    }
+
+    private suspend fun findServer(sender: C, serverName: String): Server? {
+        val server = ApiUtils.findServer(api, serverName)
+        if (server == null) {
+            val messages = configuration.get()
+            sender.sendMessage(messages.msg(messages.command.server.error.notFound, tags("server" to serverName)))
+        }
+        return server
     }
 }

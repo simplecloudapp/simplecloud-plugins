@@ -1,14 +1,18 @@
 package app.simplecloud.plugin.notify.shared.command
 
+import app.simplecloud.api.CloudApi
 import app.simplecloud.api.player.CloudPlayer
-import app.simplecloud.plugin.core.shared.command.CloudSender
-import app.simplecloud.plugin.core.shared.command.CloudSuggestions
-import app.simplecloud.plugin.core.shared.command.CommandExceptionHandler
-import app.simplecloud.plugin.core.shared.command.HelpPage
-import app.simplecloud.plugin.notify.shared.NotifyPlugin
+import app.simplecloud.core.shared.command.CloudSender
+import app.simplecloud.core.shared.command.CloudSuggestions
+import app.simplecloud.core.shared.command.CommandExceptionHandler
+import app.simplecloud.core.shared.command.HelpPage
+import app.simplecloud.core.shared.config.ConfigurationFactory
+import app.simplecloud.plugin.notify.shared.config.MessageConfig
+import app.simplecloud.plugin.notify.shared.notification.NotificationCache
 import app.simplecloud.plugin.notify.shared.notification.NotificationType
 import app.simplecloud.plugin.notify.shared.utilities.NotifyPermissions
-import kotlinx.coroutines.future.await
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.future.*
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
@@ -22,13 +26,14 @@ import java.util.UUID
 
 class NotifyCommand<C : CloudSender>(
     private val manager: CommandManager<C>,
-    private val notify: NotifyPlugin,
+    private val api: CloudApi,
+    private val configuration: ConfigurationFactory<MessageConfig>,
+    private val cache: NotificationCache,
+    private val scope: CoroutineScope,
 ) {
 
     private val logger = LoggerFactory.getLogger(NotifyCommand::class.java)
-    private val messages get() = notify.messages.get()
-    private val formatter = notify.formatter
-    private val cache = notify.cache
+    private val messages get() = configuration.get()
 
     private val commands = linkedMapOf(
         "help" to NotifyPermissions.COMMAND_HELP,
@@ -36,16 +41,14 @@ class NotifyCommand<C : CloudSender>(
         "enable [type]" to NotifyPermissions.COMMAND_TOGGLE_SELF,
         "disable [type]" to NotifyPermissions.COMMAND_TOGGLE_SELF,
         "set <player> <true/false> [type]" to NotifyPermissions.COMMAND_TOGGLE_OTHER,
-        "reload config" to NotifyPermissions.COMMAND_RELOAD_CONFIG,
     )
 
     fun register() {
         registerHelp()
-        registerReload()
         registerList()
         registerToggleSelf()
         registerToggleOther()
-        CommandExceptionHandler(manager, notify.messages).register()
+        CommandExceptionHandler(manager, configuration).register()
     }
 
     private fun registerHelp() {
@@ -54,25 +57,12 @@ class NotifyCommand<C : CloudSender>(
         manager.command(root.literal("help").handler { context -> sendHelp(context.sender()) })
     }
 
-    private fun registerReload() {
-        manager.command(
-            manager.commandBuilder("scnotify")
-                .literal("reload").literal("config")
-                .permission(NotifyPermissions.COMMAND_RELOAD_CONFIG)
-                .handler { context ->
-                    val reload = messages.command.reload.config
-                    val message = if (notify.reload()) reload.success else reload.failed
-                    context.sender().sendMessage(formatter.message(message))
-                },
-        )
-    }
-
     private fun registerList() {
         manager.command(
             manager.commandBuilder("scnotify")
                 .literal("list")
                 .permission(NotifyPermissions.COMMAND_TOGGLE_SELF)
-                .suspendingHandler(notify.scope) { context -> sendList(context.sender()) },
+                .suspendingHandler(scope) { context -> sendList(context.sender()) },
         )
     }
 
@@ -82,7 +72,7 @@ class NotifyCommand<C : CloudSender>(
         manager.command(
             root.literal("enable")
                 .optional("type", StringParser.stringParser(), NotifySuggestions.receivableTypes())
-                .suspendingHandler(notify.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     toggleSelf(context.sender(), true, context.optional<String>("type").orElse(null))
                 },
         )
@@ -90,7 +80,7 @@ class NotifyCommand<C : CloudSender>(
         manager.command(
             root.literal("disable")
                 .optional("type", StringParser.stringParser(), NotifySuggestions.receivableTypes())
-                .suspendingHandler(notify.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     toggleSelf(context.sender(), false, context.optional<String>("type").orElse(null))
                 },
         )
@@ -100,11 +90,11 @@ class NotifyCommand<C : CloudSender>(
         manager.command(
             manager.commandBuilder("scnotify")
                 .literal("set")
-                .required("player", StringParser.stringParser(), CloudSuggestions.onlinePlayers(notify.api))
+                .required("player", StringParser.stringParser(), CloudSuggestions.onlinePlayers(api))
                 .required("value", BooleanParser.booleanParser())
                 .optional("type", StringParser.stringParser(), NotifySuggestions.types())
                 .permission(NotifyPermissions.COMMAND_TOGGLE_OTHER)
-                .suspendingHandler(notify.scope) { context ->
+                .suspendingHandler(scope) { context ->
                     toggleOther(
                         context.sender(),
                         context.get("player"),
@@ -119,11 +109,11 @@ class NotifyCommand<C : CloudSender>(
         val usable = commands.filterValues { permission -> sender.hasPermission(permission) }.keys
 
         if (usable.isEmpty()) {
-            sender.sendMessage(formatter.message(messages.command.help.empty))
+            sender.sendMessage(messages.msg(messages.command.help.empty))
             return
         }
 
-        sender.sendMessage(formatter.message(messages.command.help.title))
+        sender.sendMessage(messages.msg(messages.command.help.title))
         HelpPage.entries(messages, messages.command.help, "/scnotify", usable.toList()).forEach(sender::sendMessage)
     }
 
@@ -131,7 +121,7 @@ class NotifyCommand<C : CloudSender>(
         val id = sender.getUniqueId()
 
         if (id == null) {
-            sender.sendMessage(formatter.message(messages.command.error.onlyPlayers))
+            sender.sendMessage(messages.msg(messages.command.error.onlyPlayers))
             return
         }
 
@@ -140,11 +130,11 @@ class NotifyCommand<C : CloudSender>(
         val listMessages = messages.command.list
 
         if (types.isEmpty()) {
-            sender.sendMessage(formatter.message(listMessages.empty))
+            sender.sendMessage(messages.msg(listMessages.empty))
             return
         }
 
-        sender.sendMessage(formatter.message(listMessages.title))
+        sender.sendMessage(messages.msg(listMessages.title))
         types.forEach { type ->
             sender.sendMessage(listEntry(type, type !in disabled))
         }
@@ -154,7 +144,7 @@ class NotifyCommand<C : CloudSender>(
         val listMessages = messages.command.list
         val command = "/scnotify ${if (enabled) "disable" else "enable"} ${type.key}"
 
-        return formatter.message(
+        return messages.msg(
             listMessages.entry,
             typePlaceholder(type),
             Placeholder.parsed("state", if (enabled) listMessages.enabled else listMessages.disabled),
@@ -166,7 +156,7 @@ class NotifyCommand<C : CloudSender>(
         val id = sender.getUniqueId()
 
         if (id == null) {
-            sender.sendMessage(formatter.message(messages.command.error.onlyPlayers))
+            sender.sendMessage(messages.msg(messages.command.error.onlyPlayers))
             return
         }
 
@@ -198,10 +188,10 @@ class NotifyCommand<C : CloudSender>(
         }
 
         val target = try {
-            notify.api.player().find(playerName).await().orElse(null)
+            api.player().find(playerName).await().orElse(null)
         } catch (e: Exception) {
             logger.error("Failed to load player '$playerName'", e)
-            sender.sendMessage(formatter.message(messages.command.error.storageUnavailable))
+            sender.sendMessage(messages.msg(messages.command.error.storageUnavailable))
             return
         }
 
@@ -241,7 +231,7 @@ class NotifyCommand<C : CloudSender>(
             return cache.fetchDisabledTypes(id)
         } catch (e: Exception) {
             logger.error("Failed to load the notify settings of '$id'", e)
-            sender.sendMessage(formatter.message(messages.command.error.storageUnavailable))
+            sender.sendMessage(messages.msg(messages.command.error.storageUnavailable))
             return null
         }
     }
@@ -252,7 +242,7 @@ class NotifyCommand<C : CloudSender>(
             return true
         } catch (e: Exception) {
             logger.error("Failed to update the notify settings of '$id'", e)
-            sender.sendMessage(formatter.message(messages.command.error.storageUnavailable))
+            sender.sendMessage(messages.msg(messages.command.error.storageUnavailable))
             return false
         }
     }
@@ -260,7 +250,7 @@ class NotifyCommand<C : CloudSender>(
     private fun ownMessage(type: NotificationType?, value: Boolean, already: Boolean): Component {
         if (type == null) {
             val notifyMessages = messages.command.notify
-            return formatter.message(
+            return messages.msg(
                 when {
                     already && value -> notifyMessages.alreadyEnabled
                     already -> notifyMessages.alreadyDisabled
@@ -271,7 +261,7 @@ class NotifyCommand<C : CloudSender>(
         }
 
         val typeMessages = messages.command.notify.type
-        return formatter.message(
+        return messages.msg(
             when {
                 already && value -> typeMessages.alreadyEnabled
                 already -> typeMessages.alreadyDisabled
@@ -311,19 +301,19 @@ class NotifyCommand<C : CloudSender>(
 
     private fun typePlaceholder(type: NotificationType): TagResolver = Placeholder.parsed("type", messages.notifications.types[type.key] ?: type.key)
 
-    private fun unknownType(input: String) = formatter.message(
+    private fun unknownType(input: String) = messages.msg(
         messages.command.error.unknownType,
         Placeholder.unparsed("type", input),
     )
 
-    private fun playerMessage(message: String, target: CloudPlayer, vararg tagResolver: TagResolver) = formatter.message(
+    private fun playerMessage(message: String, target: CloudPlayer, vararg tagResolver: TagResolver) = messages.msg(
         message,
         Placeholder.parsed("playername", target.name),
         Placeholder.unparsed("displayname", target.displayName ?: target.name),
         *tagResolver,
     )
 
-    private fun playerError(message: String, playerName: String) = formatter.message(
+    private fun playerError(message: String, playerName: String) = messages.msg(
         message,
         Placeholder.unparsed("playername", playerName),
     )

@@ -16,12 +16,12 @@ class PaperPlaceholdersPlugin : JavaPlugin() {
         placeholders.start()
 
         if (server.pluginManager.isPluginEnabled("PlaceholderAPI")) {
-            val expansion = PlaceholderApiExpansion(placeholders.resolver)
+            val expansion = PlaceholderApiExpansion(placeholders)
             expansion.register()
             placeholderApiExpansion = expansion
         }
         if (server.pluginManager.isPluginEnabled("MiniPlaceholders")) {
-            val expansion = MiniPlaceholdersExpansion(placeholders.resolver, placeholders.types)
+            val expansion = MiniPlaceholdersExpansion(placeholders)
             expansion.register()
             miniPlaceholdersExpansion = expansion
         }

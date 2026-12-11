@@ -1,25 +1,25 @@
 package app.simplecloud.plugin.proxy.shared.config
 
-import app.simplecloud.plugin.core.shared.command.HelpMessages
-import app.simplecloud.plugin.core.shared.config.AbstractCommandMessageConfig
-import app.simplecloud.plugin.core.shared.config.AbstractCommandMessages
-import app.simplecloud.plugin.core.shared.config.CommandExceptionMessages
-import app.simplecloud.plugin.core.shared.config.MessagePalette
-import app.simplecloud.plugin.core.shared.config.VersionedConfig
+import app.simplecloud.core.shared.command.HelpMessages
+import app.simplecloud.core.shared.config.VersionedConfig
+import app.simplecloud.core.shared.config.command.AbstractCommandMessageConfig
+import app.simplecloud.core.shared.config.command.AbstractCommandMessages
+import app.simplecloud.core.shared.config.command.CommandExceptionMessages
+import app.simplecloud.core.shared.config.message.MessagePalette
 import app.simplecloud.plugin.proxy.shared.utilities.ConfigVersion
 import org.spongepowered.configurate.objectmapping.ConfigSerializable
 
 @ConfigSerializable
 data class MessageConfig(
     override val version: Int = ConfigVersion.VERSION,
-    override val palette: Map<String, String> = MessagePalette.defaults,
-    override val variables: Map<String, String> = mapOf(
+    val palette: Map<String, String> = MessagePalette.defaults,
+    val variables: Map<String, String> = mapOf(
         "prefix" to MessagePalette.PREFIX,
     ),
     val format: FormatConfig = FormatConfig(),
     val kick: KickMessages = KickMessages(),
     override val command: CommandMessages = CommandMessages(),
-) : VersionedConfig, AbstractCommandMessageConfig()
+) : VersionedConfig, AbstractCommandMessageConfig(palette, variables)
 
 @ConfigSerializable
 data class FormatConfig(
@@ -50,7 +50,6 @@ data class CommandMessages(
     val help: HelpListMessages = HelpListMessages(
         header = "<prefix> <info>Proxy commands  <separator>/scproxy",
         descriptions = mapOf(
-            "reload" to "Reload the configuration",
             "joinstate list" to "List the join states of all groups",
             "joinstate info" to "Show the join state of this server",
             "joinstate info <group|ps> <target> [id]" to "Show the join state of a target",
@@ -63,18 +62,10 @@ data class CommandMessages(
     val invalidTargetType: String = "<prefix> <error>Use group or ps as the target type.",
     val persistentServerId: String = "<prefix> <error>Persistent servers don't have an id.",
     val targetNotFound: String = "<prefix> <error>Target <target> was not found.",
-    val reload: ReloadMessages = ReloadMessages(),
     val joinState: JoinStateMessages = JoinStateMessages(),
     val layout: LayoutMessages = LayoutMessages(),
     override val exception: CommandExceptionMessages = CommandExceptionMessages(),
 ) : AbstractCommandMessages
-
-@ConfigSerializable
-data class ReloadMessages(
-    val start: String = "<prefix> <info>Reloading the proxy configuration.",
-    val success: String = "<prefix> <success>Reloaded the proxy configuration!",
-    val failure: String = "<prefix> <error>Couldn't reload the proxy configuration because <reason>.",
-)
 
 @ConfigSerializable
 data class JoinStateMessages(
