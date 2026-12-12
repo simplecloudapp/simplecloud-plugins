@@ -444,7 +444,7 @@ class GroupCommand<C : CloudSender>(
                 .literal("group")
                 .literal("workflow")
                 .required("group", stringParser(), CloudSuggestions.groups(api))
-                .required("workflow", stringParser(), CloudSuggestions.groupWorkflows(api))
+                .required("workflow", stringParser(StringMode.GREEDY), CloudSuggestions.groupWorkflows(api))
                 .suspendingHandler(scope) { context ->
                     runWorkflow(context.sender(), context.get("group"), context.get("workflow"))
                 }

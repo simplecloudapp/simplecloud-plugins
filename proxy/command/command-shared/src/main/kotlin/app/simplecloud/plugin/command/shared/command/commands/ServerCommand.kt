@@ -202,7 +202,7 @@ class ServerCommand<C : CloudSender>(
                 .literal("server")
                 .literal("workflow")
                 .required("server", stringParser(), CloudSuggestions.servers(api))
-                .required("workflow", stringParser(), CloudSuggestions.serverWorkflows(api))
+                .required("workflow", stringParser(StringMode.GREEDY), CloudSuggestions.serverWorkflows(api))
                 .suspendingHandler(scope) { context ->
                     val sender = context.sender()
                     val workflow = context.get<String>("workflow")
