@@ -46,7 +46,7 @@ class CommandHandler(
         val labels = components.flatMap { it.aliases() + it.name() }
         labels.forEach { label ->
             val command = knownCommands[label]
-            if (command !is PluginIdentifiableCommand || command.plugin == plugin) knownCommands.remove(label)
+            if (command is PluginIdentifiableCommand && command.plugin == plugin) knownCommands.remove(label)
             knownCommands.remove("$namespace:$label")
         }
     }
