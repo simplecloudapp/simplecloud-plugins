@@ -23,7 +23,10 @@ class PrefixesPaper(
 
     private var prefixes: Prefixes? = null
 
-    fun requirePrefixes(): Prefixes = checkNotNull(prefixes) { "Prefixes is not enabled" }
+    fun requirePrefixes(): Prefixes {
+        check(isEnabled) { "Prefixes is not enabled" }
+        return checkNotNull(prefixes) { "Prefixes is not enabled" }
+    }
 
     override fun onEnable() {
         val customNameManager = CustomNameManagerImpl(this)

@@ -7,6 +7,7 @@
 
 ### Changed
 - The plugin is now a Paper plugin, with a `paper-plugin.yml` instead of a `plugin.yml`.
+- Paper refuses `/reload` while the plugin is installed, because it now registers its commands during the plugin bootstrap. Restart the server instead.
 
 ## 1.2.1
 

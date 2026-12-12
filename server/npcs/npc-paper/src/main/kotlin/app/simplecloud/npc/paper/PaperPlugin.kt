@@ -47,7 +47,7 @@ class PaperPlugin(
     override fun onLoad() = PacketStack.load(this)
 
     fun requirePluginContext(): NpcPluginContext {
-        check(::pluginContext.isInitialized) { "SimpleCloud NPCs is not enabled" }
+        check(isEnabled && ::pluginContext.isInitialized) { "SimpleCloud NPCs is not enabled" }
         return pluginContext
     }
 
