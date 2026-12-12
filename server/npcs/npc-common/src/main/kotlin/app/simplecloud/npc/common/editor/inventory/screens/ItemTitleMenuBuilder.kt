@@ -6,7 +6,6 @@ import app.simplecloud.npc.common.editor.inventory.InventoryEditorContext
 import app.simplecloud.npc.common.editor.inventory.InventoryEditorScreen
 import app.simplecloud.npc.common.editor.menu.EditorMenu
 import app.simplecloud.npc.common.editor.menu.Pane
-import app.simplecloud.npc.common.editor.ui.Clicks
 import app.simplecloud.npc.common.editor.ui.Ui
 import app.simplecloud.npc.common.inventory.ItemClickActions
 import app.simplecloud.npc.core.config.NpcConfig.TitleConfiguration

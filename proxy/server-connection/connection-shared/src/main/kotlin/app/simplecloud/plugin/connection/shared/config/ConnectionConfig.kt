@@ -1,9 +1,9 @@
 package app.simplecloud.plugin.connection.shared.config
 
+import app.simplecloud.core.shared.config.VersionedConfig
+import app.simplecloud.core.shared.matcher.OperationType
+import app.simplecloud.core.shared.matcher.ServerMatcherConfiguration
 import app.simplecloud.plugin.connection.shared.utilities.config.ConfigVersion
-import app.simplecloud.plugin.core.shared.config.VersionedConfig
-import app.simplecloud.plugin.core.shared.matcher.OperationType
-import app.simplecloud.plugin.core.shared.matcher.ServerMatcherConfiguration
 import org.spongepowered.configurate.objectmapping.ConfigSerializable
 
 @ConfigSerializable
@@ -11,7 +11,7 @@ data class ConnectionConfig(
     override val version: Int = ConfigVersion.VERSION,
     val registration: RegistrationConfig = RegistrationConfig(),
     val address: AddressConfig = AddressConfig(),
-    val connections: List<ConnectionEntry> = listOf(),
+    val connections: List<ConnectionEntry> = emptyList(),
     val networkJoinTargets: NetworkJoinTargetsConfig = NetworkJoinTargetsConfig(),
     val fallback: FallbackConfig = FallbackConfig(),
 ) : VersionedConfig
@@ -21,8 +21,9 @@ data class RegistrationConfig(
     val enabled: Boolean = true,
     val serverNamePattern: String = "<group>-<numerical_id>",
     val persistentServerNamePattern: String = "<name>",
-    val ignoreServerGroupsAndPersistentServers: List<String> = listOf(),
-    val additionalServers: List<RegistrationServer> = listOf(),
+    val ignoreServerGroupsAndPersistentServers: List<String> = emptyList(),
+    val additionalServers: List<RegistrationServer> = emptyList(),
+    val syncInterval: Int = 10,
 )
 
 @ConfigSerializable
@@ -34,7 +35,7 @@ data class RegistrationServer(
 
 @ConfigSerializable
 data class AddressConfig(
-    val routes: List<SubdomainRoute> = listOf(),
+    val routes: List<SubdomainRoute> = emptyList(),
 )
 
 @ConfigSerializable
@@ -47,7 +48,7 @@ data class SubdomainRoute(
 data class ConnectionEntry(
     val name: String = "",
     val serverNameMatcher: ServerMatcherConfiguration = ServerMatcherConfiguration(),
-    val rules: List<ConnectionRule> = listOf(),
+    val rules: List<ConnectionRule> = emptyList(),
 )
 
 @ConfigSerializable
@@ -68,7 +69,7 @@ enum class RuleType {
 @ConfigSerializable
 data class NetworkJoinTargetsConfig(
     val enabled: Boolean = true,
-    val targetConnections: List<TargetConnection> = listOf(),
+    val targetConnections: List<TargetConnection> = emptyList(),
 )
 
 @ConfigSerializable
@@ -80,12 +81,12 @@ data class TargetConnection(
 @ConfigSerializable
 data class FallbackConfig(
     val enabled: Boolean = true,
-    val targetConnections: List<FallbackTargetConnection> = listOf(),
+    val targetConnections: List<FallbackTargetConnection> = emptyList(),
 )
 
 @ConfigSerializable
 data class FallbackTargetConnection(
     val name: String = "",
     val priority: Int = 0,
-    val from: List<String> = listOf(),
+    val from: List<String> = emptyList(),
 )

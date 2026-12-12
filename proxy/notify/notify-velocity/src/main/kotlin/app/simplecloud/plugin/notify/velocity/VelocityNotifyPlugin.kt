@@ -1,9 +1,8 @@
 package app.simplecloud.plugin.notify.velocity
 
-import app.simplecloud.plugin.core.velocity.command.VelocityCloudCommandManager
+import app.simplecloud.core.velocity.command.VelocityCloudCommandManager
 import app.simplecloud.plugin.notify.shared.BuildConstants
 import app.simplecloud.plugin.notify.shared.NotifyPlugin
-import app.simplecloud.plugin.notify.shared.command.NotifyCommand
 import app.simplecloud.plugin.notify.velocity.listener.NotifyConnectionListener
 import app.simplecloud.plugin.notify.velocity.platform.VelocityPlatformImpl
 import com.google.inject.Inject
@@ -24,34 +23,24 @@ import java.nio.file.Path
     description = "An ingame plugin that notifies about v3 server changes",
     url = "https://github.com/simplecloudapp/notify-plugin",
     dependencies = [
-        Dependency("simplecloud-api"),
+        Dependency(id = "simplecloud-api"),
     ],
 )
 class VelocityNotifyPlugin @Inject constructor(
-    @DataDirectory private val dataDirectory: Path,
+    @DataDirectory dataDirectory: Path,
     private val server: ProxyServer,
 ) {
 
-    private var notify: NotifyPlugin? = null
+    private val notify = NotifyPlugin(VelocityPlatformImpl(dataDirectory, server))
 
     @Subscribe
     fun onProxyInitialize(event: ProxyInitializeEvent) {
-        val notify = NotifyPlugin(VelocityPlatformImpl(dataDirectory, server))
-        this.notify = notify
-
-        notify.startup()
-
+        notify.start(VelocityCloudCommandManager.create(this, server))
         server.eventManager.register(this, NotifyConnectionListener(notify))
-
-        registerCommands(notify)
     }
 
     @Subscribe
     fun onProxyShutdown(event: ProxyShutdownEvent) {
-        notify?.shutdown()
-    }
-
-    private fun registerCommands(notify: NotifyPlugin) {
-        NotifyCommand(VelocityCloudCommandManager.create(this, server), notify).register()
+        notify.shutdown()
     }
 }

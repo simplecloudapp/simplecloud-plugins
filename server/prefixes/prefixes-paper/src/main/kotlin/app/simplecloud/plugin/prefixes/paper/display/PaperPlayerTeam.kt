@@ -27,4 +27,9 @@ class PaperPlayerTeam(
         setPlayerPrefix(PaperAdventure.asVanilla(prefix))
         setPlayerSuffix(PaperAdventure.asVanilla(suffix))
     }
+
+    fun hasSameDisplay(other: PaperPlayerTeam): Boolean = displayValues() == other.displayValues()
+
+    private fun displayValues(): List<Any?> =
+        listOf(name, players.toSet(), nameTagVisibility, color, playerPrefix, playerSuffix)
 }

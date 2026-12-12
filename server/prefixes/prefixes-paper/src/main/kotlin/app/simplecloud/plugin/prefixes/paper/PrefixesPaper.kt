@@ -1,6 +1,5 @@
 package app.simplecloud.plugin.prefixes.paper
 
-import app.simplecloud.plugin.core.paper.command.PaperCloudCommandManager
 import app.simplecloud.plugin.prefixes.api.PrefixesApi
 import app.simplecloud.plugin.prefixes.paper.display.PaperDisplayManager
 import app.simplecloud.plugin.prefixes.paper.display.PaperTablist
@@ -8,7 +7,6 @@ import app.simplecloud.plugin.prefixes.paper.listener.PlayerListener
 import app.simplecloud.plugin.prefixes.paper.platform.PaperPlatformImpl
 import app.simplecloud.plugin.prefixes.paper.platform.PaperPrefixesListener
 import app.simplecloud.plugin.prefixes.shared.Prefixes
-import app.simplecloud.plugin.prefixes.shared.command.PrefixesCommand
 import org.bukkit.Bukkit
 import org.bukkit.plugin.ServicePriority
 import org.bukkit.plugin.java.JavaPlugin
@@ -39,16 +37,10 @@ class PrefixesPaper : JavaPlugin() {
         Bukkit.getAsyncScheduler().runAtFixedRate(this, { manager.refreshVanished() }, 1L, 1L, TimeUnit.SECONDS)
 
         prefixes.addListener(listener)
-
-        registerCommands(prefixes)
         prefixes.api.refreshAll()
     }
 
     override fun onDisable() {
         prefixes?.shutdown()
-    }
-
-    private fun registerCommands(prefixes: Prefixes) {
-        PrefixesCommand(PaperCloudCommandManager.create(this), prefixes).register()
     }
 }

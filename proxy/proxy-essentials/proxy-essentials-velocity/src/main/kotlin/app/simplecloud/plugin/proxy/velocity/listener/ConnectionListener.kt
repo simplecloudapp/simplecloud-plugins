@@ -18,10 +18,10 @@ class ConnectionListener(
     @Subscribe(order = PostOrder.EARLY)
     fun onLogin(event: LoginEvent) {
         val player = event.player
-        val result = essentials.joinGate.checkProxyJoin(VelocityProxyPlayer(player))
+        val result = essentials.checkProxyJoin(VelocityProxyPlayer(player))
         if (result !is JoinResult.Denied) return
 
-        val message = essentials.messageFormatter.formatForPlayer(result.message, "unknown", player.ping)
+        val message = essentials.formatForPlayer(result.message, "unknown", player.ping)
         event.result = ResultedEvent.ComponentResult.denied(message)
     }
 
@@ -30,10 +30,10 @@ class ConnectionListener(
         val player = event.player
         val target = event.result.server.getOrNull() ?: return
         val serverName = target.serverInfo.name
-        val result = essentials.joinGate.checkServerSwitch(VelocityProxyPlayer(player), serverName)
+        val result = essentials.checkServerSwitch(VelocityProxyPlayer(player), serverName)
         if (result !is JoinResult.Denied) return
 
-        val message = essentials.messageFormatter.formatForPlayer(result.message, serverName, player.ping)
+        val message = essentials.formatForPlayer(result.message, serverName, player.ping)
         event.result = ServerPreConnectEvent.ServerResult.denied()
 
         if (event.previousServer == null) {
@@ -45,6 +45,6 @@ class ConnectionListener(
 
     @Subscribe
     fun onServerPostConnect(event: ServerPostConnectEvent) {
-        essentials.tabListService.update(VelocityProxyPlayer(event.player))
+        essentials.updateTabList(VelocityProxyPlayer(event.player))
     }
 }

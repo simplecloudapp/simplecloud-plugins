@@ -1,7 +1,6 @@
 package app.simplecloud.npc.common.editor.core
 
 import app.simplecloud.npc.common.editor.menu.EditorMenu
-import app.simplecloud.npc.common.editor.menu.MenuClick
 import app.simplecloud.npc.common.editor.menu.Pane
 import app.simplecloud.npc.common.editor.ui.Ui
 import app.simplecloud.npc.common.item.NpcItem

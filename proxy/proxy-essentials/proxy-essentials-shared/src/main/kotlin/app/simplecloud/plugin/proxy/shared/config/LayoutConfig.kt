@@ -22,7 +22,7 @@ data class MotdConfig(
 @ConfigSerializable
 data class MotdEntry(
     val name: String = "default",
-    val line1: String = "<center><brand>ꜱɪᴍᴘʟᴇᴄʟᴏᴜᴅ</center>",
+    val line1: String = "<center><brand><smallcaps><env:SIMPLECLOUD_NETWORK_DISPLAY_NAME:SimpleCloud></smallcaps></center>",
     val line2: String = "<center><muted>A network powered by simplecloud.app</center>",
 )
 

@@ -1,11 +1,10 @@
 package app.simplecloud.plugin.proxy.bungeecord
 
-import app.simplecloud.plugin.core.bungeecord.command.BungeeCloudCommandManager
+import app.simplecloud.core.bungeecord.command.BungeeCloudCommandManager
 import app.simplecloud.plugin.proxy.bungeecord.listener.ConnectionListener
 import app.simplecloud.plugin.proxy.bungeecord.listener.ProxyPingListener
 import app.simplecloud.plugin.proxy.bungeecord.platform.BungeePlatformImpl
 import app.simplecloud.plugin.proxy.shared.ProxyEssentials
-import app.simplecloud.plugin.proxy.shared.command.ProxyCommandHandler
 import net.md_5.bungee.api.plugin.Plugin
 
 class BungeeProxyPlugin : Plugin() {
@@ -13,12 +12,10 @@ class BungeeProxyPlugin : Plugin() {
     private val essentials = ProxyEssentials(BungeePlatformImpl(proxy, dataFolder.toPath()))
 
     override fun onEnable() {
-        essentials.start()
+        essentials.start(BungeeCloudCommandManager.create(this))
 
         proxy.pluginManager.registerListener(this, ConnectionListener(essentials))
         proxy.pluginManager.registerListener(this, ProxyPingListener(essentials))
-
-        ProxyCommandHandler(BungeeCloudCommandManager.create(this), essentials).register()
     }
 
     override fun onDisable() {

@@ -3,6 +3,9 @@ package app.simplecloud.plugin.placeholders.shared.placeholder
 import app.simplecloud.api.CloudApi
 import app.simplecloud.api.server.Server
 import kotlinx.coroutines.future.await
+import java.time.Duration
+import java.time.Instant
+import java.util.Locale
 
 object ServerPlaceholders : PlaceholderType<Server> {
 
@@ -24,6 +27,11 @@ object ServerPlaceholders : PlaceholderType<Server> {
         "max_memory",
         "player_count",
         "state",
+        "cpu_usage",
+        "memory_usage",
+        "heap_usage",
+        "uptime",
+        "uptime_seconds",
     )
 
     override fun getValue(resource: Server, property: String): Any? = when (property) {
@@ -40,8 +48,18 @@ object ServerPlaceholders : PlaceholderType<Server> {
         "max_memory" -> resource.maxMemory
         "player_count" -> resource.playerCount
         "state" -> resource.state
+        "cpu_usage" -> format("%.1f", resource.cpuUsage)
+        "memory_usage" -> format("%.0f", resource.memoryUsage)
+        "heap_usage" -> format("%.0f", resource.heapUsage)
+        "uptime" -> PlayerPlaceholders.formatDuration(uptimeSeconds(resource))
+        "uptime_seconds" -> uptimeSeconds(resource)
         else -> null
     }
+
+    private fun format(pattern: String, value: Double?): String? = if (value == null) null else pattern.format(Locale.getDefault(), value)
+
+    private fun uptimeSeconds(server: Server): Long =
+        Duration.between(server.createdAt(), Instant.now()).toSeconds().coerceAtLeast(0)
 
     override suspend fun loadCurrent(api: CloudApi): Server? = api.server().currentServer.await()
 
@@ -51,8 +69,11 @@ object ServerPlaceholders : PlaceholderType<Server> {
         return server.persistentServer?.name ?: server.serverId
     }
 
-    override suspend fun load(api: CloudApi, target: String): Server? =
-        if (target.startsWith(ID_PREFIX)) loadById(api, target.removePrefix(ID_PREFIX)) else loadByNumericalId(api, target)
+    override suspend fun load(api: CloudApi, target: String): Server? = when {
+        target.startsWith(ID_PREFIX) -> loadById(api, target.removePrefix(ID_PREFIX))
+        target.contains(':') -> loadByNumericalId(api, target)
+        else -> api.server().findServerByName(target).await().orElse(null)
+    }
 
     private suspend fun loadById(api: CloudApi, serverId: String): Server? {
         if (serverId.isBlank()) return null

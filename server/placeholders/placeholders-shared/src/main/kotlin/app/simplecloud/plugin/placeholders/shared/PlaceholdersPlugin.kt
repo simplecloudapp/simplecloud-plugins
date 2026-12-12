@@ -8,22 +8,35 @@ import app.simplecloud.plugin.placeholders.shared.placeholder.PersistentServerPl
 import app.simplecloud.plugin.placeholders.shared.placeholder.PlaceholderType
 import app.simplecloud.plugin.placeholders.shared.placeholder.PlayerPlaceholders
 import app.simplecloud.plugin.placeholders.shared.placeholder.ServerPlaceholders
-import app.simplecloud.plugin.placeholders.shared.query.PlaceholderQueryParser
+import app.simplecloud.plugin.placeholders.shared.query.PlaceholderQuery
 import app.simplecloud.plugin.placeholders.shared.resolve.PlaceholderResolver
+import java.util.UUID
 
 class PlaceholdersPlugin {
 
-    private val api: CloudApi = CloudApi.create(CloudApiOptions.builder().component("placeholders").build())
-
-    val types: List<PlaceholderType<*>> = listOf(PersistentServerPlaceholders, ServerPlaceholders, GroupPlaceholders, NetworkPlaceholders, PlayerPlaceholders)
-    val resolver = PlaceholderResolver(api, PlaceholderQueryParser(types))
+    private val api = CloudApi.create(CloudApiOptions.builder().component("placeholders").build())
+    private val resolver = PlaceholderResolver(api, TYPES)
 
     fun start() {
-        resolver.preloadCurrent(types)
+        resolver.start()
     }
 
     fun shutdown() {
         resolver.shutdown()
         api.close()
+    }
+
+    fun resolve(params: String, viewer: UUID?): String? = resolver.resolve(params, viewer)
+
+    fun resolve(query: PlaceholderQuery, viewer: UUID?): String = resolver.resolve(query, viewer)
+
+    companion object {
+        val TYPES: List<PlaceholderType<*>> = listOf(
+            PersistentServerPlaceholders,
+            ServerPlaceholders,
+            GroupPlaceholders,
+            NetworkPlaceholders,
+            PlayerPlaceholders,
+        )
     }
 }

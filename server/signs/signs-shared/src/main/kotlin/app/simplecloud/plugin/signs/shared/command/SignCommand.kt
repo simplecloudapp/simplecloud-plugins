@@ -1,12 +1,12 @@
 package app.simplecloud.plugin.signs.shared.command
 
-import app.simplecloud.plugin.core.shared.adventure.tags
-import app.simplecloud.plugin.core.shared.command.CloudSender
-import app.simplecloud.plugin.core.shared.command.CloudSuggestions
-import app.simplecloud.plugin.core.shared.command.CommandExceptionHandler
-import app.simplecloud.plugin.core.shared.command.HelpPage
-import app.simplecloud.plugin.core.shared.config.ConfigurationFactory
-import app.simplecloud.plugin.core.shared.controller.ApiUtils
+import app.simplecloud.core.shared.adventure.tags
+import app.simplecloud.core.shared.command.CloudSender
+import app.simplecloud.core.shared.command.CloudSuggestions
+import app.simplecloud.core.shared.command.CommandExceptionHandler
+import app.simplecloud.core.shared.command.HelpPage
+import app.simplecloud.core.shared.config.ConfigurationFactory
+import app.simplecloud.core.shared.controller.ApiUtils
 import app.simplecloud.plugin.signs.shared.SignManager
 import app.simplecloud.plugin.signs.shared.SignPermissions
 import app.simplecloud.plugin.signs.shared.config.MessageConfig
@@ -143,7 +143,7 @@ class SignCommand<C : CloudSender>(
         val hover = HoverEvent.showText(config.msg(config.command.list.teleportHover))
         return TagResolver.resolver(
             tags("world" to location.world, "x" to x, "y" to y, "z" to z),
-            Placeholder.styling("teleport", ClickEvent.runCommand("/minecraft:tp @s $x $y $z"), hover),
+            Placeholder.styling("teleport", ClickEvent.runCommand(targetFinder.teleportCommand(location)), hover),
         )
     }
 

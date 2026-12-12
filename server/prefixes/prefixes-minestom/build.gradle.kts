@@ -7,7 +7,6 @@ plugins {
 dependencies {
     api(projects.server.prefixes.prefixesShared)
     implementation(projects.core.coreMinestom)
-    implementation(libs.cloud.minestom)
     compileOnly(libs.minestom)
     compileOnly(libs.slf4j.api)
     compileOnly(libs.luckperms.api)

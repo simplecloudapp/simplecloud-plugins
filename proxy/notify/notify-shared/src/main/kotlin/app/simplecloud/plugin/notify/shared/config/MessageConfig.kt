@@ -1,12 +1,12 @@
 package app.simplecloud.plugin.notify.shared.config
 
 import app.simplecloud.api.server.ServerState
-import app.simplecloud.plugin.core.shared.command.HelpMessages
-import app.simplecloud.plugin.core.shared.config.AbstractCommandMessageConfig
-import app.simplecloud.plugin.core.shared.config.AbstractCommandMessages
-import app.simplecloud.plugin.core.shared.config.CommandExceptionMessages
-import app.simplecloud.plugin.core.shared.config.MessagePalette
-import app.simplecloud.plugin.core.shared.config.VersionedConfig
+import app.simplecloud.core.shared.command.HelpMessages
+import app.simplecloud.core.shared.config.VersionedConfig
+import app.simplecloud.core.shared.config.command.AbstractCommandMessageConfig
+import app.simplecloud.core.shared.config.command.AbstractCommandMessages
+import app.simplecloud.core.shared.config.command.CommandExceptionMessages
+import app.simplecloud.core.shared.config.message.MessagePalette
 import app.simplecloud.plugin.notify.shared.utilities.config.ConfigVersion
 import org.spongepowered.configurate.objectmapping.ConfigSerializable
 
@@ -14,15 +14,16 @@ import org.spongepowered.configurate.objectmapping.ConfigSerializable
 data class MessageConfig(
     override val version: Int = ConfigVersion.VERSION,
     val format: Format = Format(),
-    override val palette: Map<String, String> = MessagePalette.defaults,
-    override val variables: Map<String, String> = mapOf("prefix" to MessagePalette.PREFIX),
+    val palette: Map<String, String> = MessagePalette.defaults,
+    val variables: Map<String, String> = mapOf("prefix" to MessagePalette.PREFIX),
     override val command: Command = Command(),
     val notifications: Notifications = Notifications(),
-) : VersionedConfig, AbstractCommandMessageConfig()
+) : VersionedConfig, AbstractCommandMessageConfig(palette, variables)
 
 @ConfigSerializable
 data class Format(
     val date: String = "dd.MM.yyyy HH:mm:ss",
+    val zone: String = "system",
 )
 
 @ConfigSerializable
@@ -31,7 +32,6 @@ data class Command(
     val notify: Notify = Notify(),
     val set: SetNotify = SetNotify(),
     val list: NotifyList = NotifyList(),
-    val reload: Reload = Reload(),
     val error: Error = Error(),
     override val exception: CommandExceptionMessages = CommandExceptionMessages(),
 ) : AbstractCommandMessages
@@ -48,7 +48,6 @@ data class Help(
         "enable [type]" to "Turn notifications on",
         "disable [type]" to "Turn notifications off",
         "set <player> <true/false> [type]" to "Turn them on or off for a player",
-        "reload config" to "Reload the configuration",
     ),
 ) : HelpMessages
 
@@ -96,17 +95,6 @@ data class NotifyList(
 )
 
 @ConfigSerializable
-data class Reload(
-    val config: ReloadConfig = ReloadConfig(),
-)
-
-@ConfigSerializable
-data class ReloadConfig(
-    val success: String = "<prefix> <success>Reloaded the notify configuration!",
-    val failed: String = "<prefix> <error>Couldn't reload the notify configuration. Check the console.",
-)
-
-@ConfigSerializable
 data class Error(
     val playerNotFound: String = "<prefix> <error>Player <playername> was not found.",
     val playerNotOnline: String = "<prefix> <error>Player <playername> is not online.",
@@ -123,15 +111,23 @@ data class Notifications(
         "server.available" to "Server available",
         "server.stopping" to "Server stopping",
         "server.stopped" to "Server stopped",
+        "server.crashed" to "Server crashed",
         "group.created" to "Group created",
         "group.deleted" to "Group deleted",
         "persistent-server.created" to "Persistent server created",
         "persistent-server.deleted" to "Persistent server deleted",
     ),
+    val kind: Kind = Kind(),
     val hover: Hover = Hover(),
     val server: ServerNotifications? = ServerNotifications(),
     val group: GroupNotifications? = GroupNotifications(),
     val persistentServer: PersistentServerNotifications? = PersistentServerNotifications(),
+)
+
+@ConfigSerializable
+data class Kind(
+    val server: String = "Server",
+    val persistentServer: String = "Persistent server",
 )
 
 @ConfigSerializable
@@ -142,6 +138,15 @@ data class Hover(
         <muted>State: <highlight><state>
         <muted>Address: <highlight><ip>:<port>
         <muted>Players: <highlight><players>/<max>
+        <muted>Time: <highlight><time>
+    """.trimIndent(),
+
+    val stopped: String = """
+        <brand><server>
+
+        <muted>State: <highlight><state>
+        <muted>Reason: <highlight><reason>
+        <muted>Exit code: <highlight><exit_code>
         <muted>Time: <highlight><time>
     """.trimIndent(),
 
@@ -160,10 +165,11 @@ data class Hover(
 
 @ConfigSerializable
 data class ServerNotifications(
-    val starting: String? = "<prefix> <info>Server <hover:show_text:'<notifications.hover.server>'><server></hover> is starting.",
-    val available: String? = "<prefix> <success>Server <hover:show_text:'<notifications.hover.server>'><server></hover> is now available.",
-    val stopping: String? = "<prefix> <warning>Server <hover:show_text:'<notifications.hover.server>'><server></hover> is stopping.",
-    val stopped: String? = "<prefix> <muted>Server <hover:show_text:'<notifications.hover.server>'><server></hover> has stopped.",
+    val starting: String? = "<prefix> <info><kind> <hover:show_text:'<notifications.hover.server>'><server></hover> is starting.",
+    val available: String? = "<prefix> <success><kind> <hover:show_text:'<notifications.hover.server>'><server></hover> is now available.",
+    val stopping: String? = "<prefix> <warning><kind> <hover:show_text:'<notifications.hover.server>'><server></hover> is stopping.",
+    val stopped: String? = "<prefix> <muted><kind> <hover:show_text:'<notifications.hover.stopped>'><server></hover> has stopped.",
+    val crashed: String? = "<prefix> <error><kind> <hover:show_text:'<notifications.hover.stopped>'><server></hover> has crashed.",
 ) {
     fun getByState(state: ServerState): String? = when (state) {
         ServerState.STARTING -> starting

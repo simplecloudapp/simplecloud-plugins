@@ -1,9 +1,8 @@
 package app.simplecloud.plugin.command.velocity
 
+import app.simplecloud.core.velocity.command.VelocityCloudCommandManager
 import app.simplecloud.plugin.command.shared.BuildConstants
 import app.simplecloud.plugin.command.shared.CommandPlugin
-import app.simplecloud.plugin.command.shared.command.CloudCommandHandler
-import app.simplecloud.plugin.core.velocity.command.VelocityCloudCommandManager
 import com.google.inject.Inject
 import com.velocitypowered.api.event.Subscribe
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent
@@ -34,8 +33,7 @@ class VelocityPlugin @Inject constructor(
 
     @Subscribe
     fun onProxyInitialization(event: ProxyInitializeEvent) {
-        CloudCommandHandler(VelocityCloudCommandManager.create(this, server), plugin).register()
-        plugin.start()
+        plugin.start(VelocityCloudCommandManager.create(this, server))
     }
 
     @Subscribe

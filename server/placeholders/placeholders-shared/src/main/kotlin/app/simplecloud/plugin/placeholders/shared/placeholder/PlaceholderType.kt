@@ -8,6 +8,8 @@ interface PlaceholderType<T : Any> {
 
     val properties: Set<String>
 
+    val propertyPrefixes: Set<String> get() = emptySet()
+
     fun isViewerScoped(): Boolean = false
 
     fun getValue(resource: T, property: String): Any?

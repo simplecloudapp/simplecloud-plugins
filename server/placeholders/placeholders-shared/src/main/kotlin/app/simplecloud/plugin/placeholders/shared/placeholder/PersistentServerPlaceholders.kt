@@ -33,10 +33,7 @@ object PersistentServerPlaceholders : PlaceholderType<PersistentServer> {
         else -> null
     }
 
-    override suspend fun loadCurrent(api: CloudApi): PersistentServer? {
-        val persistentServerId = api.server().currentServer.await().persistentServerId ?: return null
-        return api.persistentServer().findPersistentServerById(persistentServerId).await().orElse(null)
-    }
+    override suspend fun loadCurrent(api: CloudApi): PersistentServer? = api.server().currentServer.await().persistentServer
 
     override suspend fun load(api: CloudApi, target: String): PersistentServer? =
         api.persistentServer().findPersistentServerByName(target).await().orElse(null)

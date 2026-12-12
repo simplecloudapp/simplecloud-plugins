@@ -1,5 +1,6 @@
 package app.simplecloud.plugin.notify.velocity.listener
 
+import app.simplecloud.core.velocity.command.VelocityCloudSender
 import app.simplecloud.plugin.notify.shared.NotifyPlugin
 import com.velocitypowered.api.event.Subscribe
 import com.velocitypowered.api.event.connection.DisconnectEvent
@@ -11,7 +12,7 @@ class NotifyConnectionListener(
 
     @Subscribe
     fun onPostLogin(event: PostLoginEvent) {
-        notify.onPlayerJoin(event.player.uniqueId)
+        notify.onPlayerJoin(VelocityCloudSender(event.player))
     }
 
     @Subscribe

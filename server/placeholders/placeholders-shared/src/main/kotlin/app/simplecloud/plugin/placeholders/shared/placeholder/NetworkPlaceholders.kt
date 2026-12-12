@@ -1,6 +1,9 @@
 package app.simplecloud.plugin.placeholders.shared.placeholder
 
 import app.simplecloud.api.CloudApi
+import app.simplecloud.api.group.GroupServerType
+import app.simplecloud.api.server.Server
+import app.simplecloud.api.server.ServerQuery
 import app.simplecloud.api.server.ServerState
 import kotlinx.coroutines.future.await
 
@@ -19,11 +22,17 @@ object NetworkPlaceholders : PlaceholderType<NetworkPlaceholders.Data> {
     }
 
     override suspend fun loadCurrent(api: CloudApi): Data? {
-        val onlinePlayers = api.player().onlinePlayerCount.await()
-        val onlineServers = api.server().allServers.await().count {
-            it.state == ServerState.AVAILABLE || it.state == ServerState.INGAME
-        }
-        return Data(onlinePlayers, onlineServers)
+        val query = ServerQuery.create().filterByState(ServerState.AVAILABLE, ServerState.INGAME)
+        val servers = api.server().getAllServers(query).await()
+        val proxies = servers.filter { server -> isProxy(server) }
+        if (proxies.isEmpty()) return Data(api.player().onlinePlayerCount.await(), servers.size)
+        return Data(proxies.sumOf { proxy -> proxy.playerCount ?: 0 }, servers.size)
+    }
+
+    private fun isProxy(server: Server): Boolean = try {
+        server.serverBase.type == GroupServerType.PROXY
+    } catch (_: IllegalStateException) {
+        false
     }
 
     override suspend fun load(api: CloudApi, target: String): Data? = null

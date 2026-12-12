@@ -2,32 +2,31 @@ package app.simplecloud.plugin.notify.shared
 
 import app.simplecloud.api.CloudApi
 import app.simplecloud.api.CloudApiOptions
-import app.simplecloud.plugin.core.shared.config.ConfigWatcher
-import app.simplecloud.plugin.core.shared.config.ConfigurationFactory
+import app.simplecloud.core.shared.command.CloudSender
+import app.simplecloud.core.shared.config.ConfigWatcher
+import app.simplecloud.core.shared.config.ConfigurationFactory
+import app.simplecloud.plugin.notify.shared.command.NotifyCommand
 import app.simplecloud.plugin.notify.shared.config.MessageConfig
 import app.simplecloud.plugin.notify.shared.listener.NotificationListener
 import app.simplecloud.plugin.notify.shared.notification.NotificationCache
 import app.simplecloud.plugin.notify.shared.platform.NotifyPlatform
-import app.simplecloud.plugin.notify.shared.utilities.MessageFormatter
 import kotlinx.coroutines.*
-import org.slf4j.LoggerFactory
+import org.incendo.cloud.CommandManager
 import java.util.UUID
 
 class NotifyPlugin(private val platform: NotifyPlatform) {
 
-    private val logger = LoggerFactory.getLogger(NotifyPlugin::class.java)
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val api = CloudApi.create(CloudApiOptions.builder().component("notify").build())
+    private val configuration = ConfigurationFactory.create(platform.getDataDirectory(), "messages.yml", MessageConfig())
 
-    val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    val api: CloudApi = CloudApi.create(CloudApiOptions.builder().component("notify").build())
-    val messages = ConfigurationFactory.create(platform.getDataDirectory(), "messages.yml", MessageConfig())
+    private val cache = NotificationCache(api.player(), scope)
+    private val listener = NotificationListener(api, configuration, platform, cache)
 
-    val formatter = MessageFormatter(messages)
-    val cache = NotificationCache(api.player())
-    private val listener = NotificationListener(api, messages, platform, formatter, cache)
-
-    fun startup() {
+    fun <C : CloudSender> start(manager: CommandManager<C>) {
         listener.start()
-        ConfigWatcher(platform.getDataDirectory().toPath()) { reload() }.start(scope)
+        NotifyCommand(manager, api, configuration, cache, scope).register()
+        ConfigWatcher(platform.getDataDirectory().toPath()) { configuration.reload() }.start(scope)
     }
 
     fun shutdown() {
@@ -37,26 +36,11 @@ class NotifyPlugin(private val platform: NotifyPlatform) {
         api.close()
     }
 
-    fun onPlayerJoin(id: UUID) {
-        scope.launch {
-            try {
-                cache.load(id)
-            } catch (e: Exception) {
-                logger.error("Failed to load the notify settings of '$id'", e)
-            }
-        }
+    fun onPlayerJoin(sender: CloudSender) {
+        cache.load(sender)
     }
 
     fun onPlayerQuit(id: UUID) {
         cache.unload(id)
     }
-
-    fun reload(): Boolean = runCatching {
-        logger.info("Reloading simplecloud notify...")
-        messages.reload()
-    }.onSuccess {
-        logger.info("Successfully reloaded simplecloud notify")
-    }.onFailure { throwable ->
-        logger.error("Failed to reload simplecloud notify", throwable)
-    }.isSuccess
 }

@@ -184,7 +184,12 @@ object PlaceholderPage {
 
     private fun tokenRow(token: Token, width: Int): String {
         val padding = " ".repeat(((width - ChatPixels.width(token.token)).coerceAtLeast(0) + 3) / 4)
-        val tip = "$TEXT${esc(token.token)}\n${Msg.MUTED}${esc(token.description)}\n\n${Msg.INTERACTIVE}Click to copy"
+        val tip = listOf(
+            "$TEXT${esc(token.token)}",
+            "${Msg.MUTED}${esc(token.description)}",
+            "",
+            "${Msg.INTERACTIVE}Click to copy",
+        ).joinToString("\n")
 
         return "<click:copy_to_clipboard:'${arg(token.token)}'><hover:show_text:'${arg(tip)}'>" +
             "${Msg.INTERACTIVE}${esc(token.token)}$padding  ${Msg.MUTED}${esc(token.description)}</hover></click>"

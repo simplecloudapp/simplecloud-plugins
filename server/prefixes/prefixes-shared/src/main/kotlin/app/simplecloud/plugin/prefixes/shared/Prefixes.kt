@@ -1,10 +1,9 @@
 package app.simplecloud.plugin.prefixes.shared
 
-import app.simplecloud.plugin.core.shared.config.ConfigWatcher
-import app.simplecloud.plugin.core.shared.config.ConfigurationFactory
+import app.simplecloud.core.shared.config.ConfigWatcher
+import app.simplecloud.core.shared.config.ConfigurationFactory
 import app.simplecloud.plugin.prefixes.api.PrefixesApiProvider
 import app.simplecloud.plugin.prefixes.shared.api.PrefixesApiImpl
-import app.simplecloud.plugin.prefixes.shared.config.MessageConfig
 import app.simplecloud.plugin.prefixes.shared.config.PrefixesConfig
 import app.simplecloud.plugin.prefixes.shared.config.SyncConfig
 import app.simplecloud.plugin.prefixes.shared.data.PrefixesDataRegistry
@@ -28,7 +27,6 @@ class Prefixes(private val platform: PrefixesPlatform) {
     private val luckPerms = platform.getLuckPerms()
 
     val config = createConfig()
-    val messages = createMessages()
 
     val registry = createGroupRegistry()
     val dataRegistry = PrefixesDataRegistry(platform)
@@ -57,11 +55,10 @@ class Prefixes(private val platform: PrefixesPlatform) {
         listeners.add(listener)
     }
 
-    fun reload(): Boolean = runCatching {
+    private fun reload() = runCatching {
         logger.info("Reloading simplecloud prefixes...")
         val previousSync = config.get().sync
         config.reload()
-        messages.reload()
         validateConfig()
         warnIfRestartRequired(previousSync)
         listeners.forEach(PrefixesListener::onReload)
@@ -69,7 +66,7 @@ class Prefixes(private val platform: PrefixesPlatform) {
         logger.info("Successfully reloaded simplecloud prefixes")
     }.onFailure { throwable ->
         logger.error("Failed to reload simplecloud prefixes", throwable)
-    }.isSuccess
+    }
 
     private fun validateConfig() {
         registry.validateSource()
@@ -87,9 +84,6 @@ class Prefixes(private val platform: PrefixesPlatform) {
 
     private fun createConfig(): ConfigurationFactory<PrefixesConfig> =
         ConfigurationFactory.create(platform.getDataDirectory(), "config.yml", PrefixesConfig())
-
-    private fun createMessages(): ConfigurationFactory<MessageConfig> =
-        ConfigurationFactory.create(platform.getDataDirectory(), "messages.yml", MessageConfig())
 
     private fun createGroupRegistry(): GroupProviderRegistry {
         val registry = GroupProviderRegistry(config, ConfigGroupProvider(config, platform.getPermissionChecker()))

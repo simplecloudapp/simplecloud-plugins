@@ -52,7 +52,6 @@ class YamlFormatTest {
         assertEquals("ONLINE", layout.rule)
         assertEquals(LayoutType.GROUP, layout.type)
         assertEquals(9, layout.priority)
-        assertEquals("%group%-%numerical-id%", layout.serverName)
         assertEquals("LIME_CONCRETE", layout.behindBlock)
         assertEquals(1250, layout.frameUpdateInterval)
         assertEquals(MatcherOperation.STARTS_WITH, layout.matcher.getValue(MatcherType.MATCH_ANY).single().operation)

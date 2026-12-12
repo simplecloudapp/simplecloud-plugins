@@ -1,5 +1,18 @@
 # The messages format version. Do not change this value.
-version: 1
+version: 2
+
+# ───────────────────────────────────────────────────────────────────────────────
+# Format
+# Controls how values inside messages are formatted.
+# ───────────────────────────────────────────────────────────────────────────────
+format:
+  # Pattern used for dates, e.g. last seen or the start of a rollout.
+  # See java.time.format.DateTimeFormatter for all available pattern letters.
+  date: 'dd.MM.yyyy HH:mm'
+  # Time zone used for dates, e.g. 'Europe/Berlin' or 'UTC'. 'system' uses the time zone of the server.
+  zone: 'system'
+  # Shown when a value is not set or not available.
+  empty: '-'
 
 # ───────────────────────────────────────────────────────────────────────────────
 # Palette
@@ -35,9 +48,20 @@ variables:
 # Placeholders like <group>, <playername> or <reason> are filled in by the plugin.
 # ───────────────────────────────────────────────────────────────────────────────
 command:
-  # Shown on /cloud
+  # Shown on /cloud and /cloud help as an overview, and on /cloud <section> with its commands
   help:
     title: '<prefix> <info>Cloud commands  <separator>/cloud'
+    section-title: '<prefix> <info>Cloud <section> commands  <separator>/cloud <section>'
+    section: '   <interactive><section></interactive> <muted><description>'
+    section-hover: '<highlight><description><br><br><interactive>Click to open /cloud <section>'
+    # Shown in the overview, keyed by the section.
+    sections:
+      'group': 'Manage groups and their servers'
+      'server': 'Manage running servers'
+      'ps': 'Manage persistent servers'
+      'player': 'Manage online players'
+      'broadcast': 'Send a message to many players'
+      'info': 'Show the network stats'
     entry: '   <interactive><subcommand></interactive> <muted><arguments>'
     hover: '<highlight><description><br><muted>Usage: <highlight><usage><br><br><interactive>Click to type this command'
     empty: '<prefix> <warning>You can''t use any cloud commands.'
@@ -46,22 +70,53 @@ command:
       'group list': 'List all groups'
       'group info <group>': 'Show a group'
       'group start <group> [count]': 'Start servers of a group'
-      'group stop <group> [id]': 'Stop servers of a group'
-      'server list [group]': 'List the running servers'
-      'server info <group> <id>': 'Show a server'
+      'group stop <group> [ids]': 'Stop servers of a group'
+      'group rollout <group>': 'Start a rolling restart of a group'
+      'group rollout <group> status': 'Show the rolling restart of a group'
+      'group rollout <group> cancel': 'Cancel the rolling restart of a group'
+      'group queue <group>': 'Show the start queue of a group'
+      'group queue <group> clear': 'Clear the start queue of a group'
+      'group enable <group>': 'Enable a group so it starts servers'
+      'group disable <group>': 'Disable a group and stop its servers'
+      'group workflow <group> <workflow>': 'Run a workflow on all servers of a group'
+      'server list [group] [page]': 'List the running servers'
+      'server info <server>': 'Show a server'
       'server start <group>': 'Start a new server'
-      'server stop <group> <id>': 'Stop a server'
-      'player list [<group|ps> <target>]': 'List the online players'
+      'server stop <server>': 'Stop a server'
+      'server command <server> <command>': 'Run a console command on a server'
+      'server workflow <server> <workflow>': 'Run a workflow on a server'
+      'ps list': 'List all persistent servers'
+      'ps info <name>': 'Show a persistent server'
+      'ps enable <name>': 'Enable and start a persistent server'
+      'ps disable <name>': 'Disable and stop a persistent server'
+      'player list [<group|ps|server> <target>] [page]': 'List the online players'
       'player info <player>': 'Show a player'
-      'player send <player> <group|ps> <target>': 'Send a player to a target'
-      'player sendall <group|ps> <target>': 'Send all players to a target'
-      'player sendfrom <source> <group|ps> <target>': 'Move the players of a source'
+      'player sessions <player> [page]': 'Show the sessions of a player'
+      'player profiles <player> [page]': 'Show the name history of a player'
+      'player properties <player>': 'Show the properties of a player'
+      'player properties <player> set <key> <value>': 'Set a property of a player'
+      'player properties <player> delete <key>': 'Delete a property of a player'
+      'player send <player> <group|ps|server> <target> [mode]': 'Send a player to a target'
+      'player sendall <group|ps|server> <target> [mode]': 'Send all players to a target'
+      'player sendfrom <source> <group|ps|server> <target> [mode]': 'Move the players of a source'
       'player message <player> <message>': 'Send a player a message'
-      'reload': 'Reload the messages'
+      'player kick <player> [reason]': 'Kick a player from the network'
+      'broadcast all <message>': 'Send a message to all players'
+      'broadcast group <group> <message>': 'Send a message to the players of a group'
+      'broadcast ps <name> <message>': 'Send a message to the players of a persistent server'
+      'broadcast server <server> <message>': 'Send a message to the players of a server'
+      'info': 'Show the network stats'
+
+  # Shown below lists with more than one page
+  page:
+    footer: '<previous><info>Page <page>/<pages><next>'
+    previous: '<interactive>Previous</interactive>  '
+    next: '  <interactive>Next'
 
   # Shown when a command is used with wrong arguments
   usage:
-    invalid-target-type: '<prefix> <error>Use group or ps as the target type.'
+    invalid-target-type: '<prefix> <error>Use group, ps or server as the target type.'
+    mode-only-for-groups: '<prefix> <error>A selection mode only works with a group as the target.'
 
   # /cloud group ...
   group:
@@ -76,14 +131,51 @@ command:
       success: '<prefix> <info>Sent the start request for <count> servers of group <group>.'
       partial: '<prefix> <warning>Started only <count>/<total> servers for group <group> because <reason>.'
     stop:
-      success: '<prefix> <info>Sent the stop request for the servers of group <group>.'
+      success: '<prefix> <info>Sent the stop request for <count> servers of group <group>.'
       success-with-ids: '<prefix> <info>Sent the stop request for servers <ids> of group <group>.'
       partial: '<prefix> <warning>Stopped only <count>/<total> servers of group <group> because <reason>.'
+    # /cloud group rollout <group> [status|cancel]
+    rollout:
+      started: '<prefix> <success>Started the rollout of group <group>.'
+      cancelled: '<prefix> <success>Cancelled the rollout of group <group>.'
+      status:
+        title: '<prefix> <info>Rollout of group <group>'
+        entry: '<separator>•</separator> <muted><key><separator>:</separator> <highlight><value>'
+        inactive: '<prefix> <warning>Group <group> has no active rollout.'
+      error:
+        already-active: '<prefix> <warning>Group <group> already has an active rollout.'
+        no-servers: '<prefix> <warning>Group <group> has no running servers to roll out.'
+        not-active: '<prefix> <warning>Group <group> has no active rollout to cancel.'
+    # /cloud group queue <group> [clear]
+    queue:
+      title: '<prefix> <info>Start queue of group <group> <separator>(</separator><muted><count></muted><separator>)</separator>'
+      entry: '<separator>•</separator> <muted><key><separator>:</separator> <highlight><value>'
+      pending: '<separator>•</separator> <muted>Pending since <highlight><date>'
+      failed: '<separator>•</separator> <muted>Failed at <highlight><date></highlight> <separator>(</separator><error><reason></error><separator>)</separator>'
+      more: '<separator>•</separator> <muted>... and <count> more'
+      empty: '<prefix> <warning>The start queue of group <group> is empty.'
+      cleared: '<prefix> <success>Cleared <count> queued starts of group <group>.'
+      already-empty: '<prefix> <warning>The start queue of group <group> is already empty.'
+    # /cloud group enable|disable <group>
+    activation:
+      enabled: '<prefix> <success>Enabled group <group>, it starts servers again.'
+      disabled: '<prefix> <success>Disabled group <group>, its servers are stopping.'
+      already-enabled: '<prefix> <warning>Group <group> is already enabled.'
+      already-disabled: '<prefix> <warning>Group <group> is already disabled.'
+    # /cloud group workflow <group> <workflow>
+    workflow:
+      success: '<prefix> <success>Ran workflow <highlight><workflow></highlight> on <count>/<total> servers of group <group>.'
+      failed: '<separator>•</separator> <highlight><server></highlight> <separator>(</separator><error><reason></error><separator>)</separator>'
     error:
       not-found: '<prefix> <error>Group <group> was not found.'
       already-empty: '<prefix> <warning>Group <group> has no running servers.'
       start-failed: '<prefix> <error>Couldn''t start servers for group <group> because <reason>.'
       stop-failed: '<prefix> <error>Couldn''t stop the servers of group <group> because <reason>.'
+      limit-reached: '<prefix> <warning>Group <group> can only start <available> more servers <separator>(</separator><muted><running>/<max> running or queued</muted><separator>)</separator>.'
+      invalid-ids: '<prefix> <error><ids> are not valid server ids.'
+      servers-not-found: '<prefix> <error>Servers <ids> of group <group> were not found.'
+      already-stopping: '<prefix> <warning>Servers <ids> of group <group> are already stopping.'
+      disabled: '<prefix> <warning>Group <group> is disabled, enable it with <highlight>/cloud group enable <group></highlight> first.'
 
   # /cloud server ...
   server:
@@ -97,12 +189,37 @@ command:
     start:
       requested: '<prefix> <info>Sent the start request for a new server of group <group>.'
     stop:
-      success: '<prefix> <info>Sent the stop request for server <group>-<id>.'
+      success: '<prefix> <info>Sent the stop request for server <server>.'
+      restarting: '<prefix> <info>Sent the stop request for server <server>. It starts again because it is enabled, use <highlight>/cloud ps disable <server></highlight> to keep it offline.'
+    command:
+      success: '<prefix> <success>Sent <highlight><command></highlight> to server <server>.'
+    # /cloud server workflow <server> <workflow>
+    workflow:
+      success: '<prefix> <success>Ran workflow <highlight><workflow></highlight> on server <server>.'
+      failed: '<prefix> <error>Workflow <highlight><workflow></highlight> failed on server <server> because <reason>.'
     error:
-      not-found: '<prefix> <error>Server <group>-<id> was not found.'
-      already-stopping: '<prefix> <warning>Server <group>-<id> is already stopping.'
-      start-failed: '<prefix> <error>Couldn''t queue a new server for group <group> because <reason>.'
-      stop-failed: '<prefix> <error>Couldn''t stop server <group>-<id> because <reason>.'
+      not-found: '<prefix> <error>Server <server> was not found.'
+      already-stopping: '<prefix> <warning>Server <server> is already stopping.'
+      not-running: '<prefix> <warning>Server <server> is not running.'
+      command-empty: '<prefix> <error>Write a command for server <server>.'
+
+  # /cloud ps ...
+  persistent-server:
+    list:
+      title: '<prefix> <info>Persistent servers <separator>(</separator><muted><count></muted><separator>)</separator>'
+      entry: '<separator>•</separator> <highlight><server> <separator>(</separator><muted><value></muted><separator>)</separator>'
+      empty: '<prefix> <warning>No persistent servers were found.'
+    info:
+      title: '<prefix> <info>Persistent server <server>'
+      entry: '<separator>•</separator> <muted><key><separator>:</separator> <highlight><value>'
+    # /cloud ps enable|disable <name>
+    activation:
+      enabled: '<prefix> <success>Enabled persistent server <server>, it is starting.'
+      disabled: '<prefix> <success>Disabled persistent server <server>, it is stopping.'
+      already-enabled: '<prefix> <warning>Persistent server <server> is already enabled.'
+      already-disabled: '<prefix> <warning>Persistent server <server> is already disabled.'
+    error:
+      not-found: '<prefix> <error>Persistent server <server> was not found.'
 
   # /cloud player ...
   # <head:<playername>:true> shows the head of the player
@@ -114,12 +231,32 @@ command:
     info:
       title: '<prefix> <info>Player <white><head:<playername>:true></white> <displayname>'
       entry: '<separator>•</separator> <muted><key><separator>:</separator> <highlight><value>'
+    # /cloud player sessions <player> [page]
+    sessions:
+      title: '<prefix> <info>Sessions of <white><head:<playername>:true></white> <displayname>'
+      entry: '<separator>•</separator> <highlight><date> <separator>(</separator><muted><value></muted><separator>)</separator>'
+      empty: '<prefix> <warning>Player <playername> has no sessions.'
+    # /cloud player profiles <player> [page]
+    profiles:
+      title: '<prefix> <info>Profiles of <white><head:<playername>:true></white> <displayname>'
+      entry: '<separator>•</separator> <highlight><name> <separator>(</separator><muted>since <date></muted><separator>)</separator>'
+      empty: '<prefix> <warning>Player <playername> has no profiles.'
+    # /cloud player properties <player> [set|delete]
+    properties:
+      title: '<prefix> <info>Properties of <white><head:<playername>:true></white> <displayname> <separator>(</separator><muted><count></muted><separator>)</separator>'
+      entry: '<separator>•</separator> <muted><key><separator>:</separator> <highlight><value>'
+      empty: '<prefix> <warning>Player <playername> has no properties.'
+      set: '<prefix> <success>Set <highlight><key></highlight> of <playername> to <highlight><value></highlight>.'
+      deleted: '<prefix> <success>Deleted <highlight><key></highlight> of <playername>.'
+      not-found: '<prefix> <warning>Player <playername> has no property <highlight><key></highlight>.'
     send:
       success: '<prefix> <success>Sent <white><head:<playername>:true></white> <displayname> to <target>.'
       success-all: '<prefix> <success>Sent <count> players to <target>.'
       success-from-server: '<prefix> <success>Sent <count> players from <source> to <target>.'
     message:
       success: '<prefix> <success>Sent your message to <white><head:<playername>:true></white> <displayname>.'
+    kick:
+      success: '<prefix> <success>Kicked <white><head:<playername>:true></white> <displayname>.'
     error:
       not-found: '<prefix> <error>Player <playername> was not found.'
       not-online: '<prefix> <error>Player <playername> is not online.'
@@ -132,12 +269,16 @@ command:
       all-on-target: '<prefix> <warning>All players are already on <target>.'
       no-source-players: '<prefix> <warning>No players are on <source>.'
       message-empty: '<prefix> <error>Write a message for <playername>.'
-      message-failed: '<prefix> <error>Couldn''t send the message to <playername>.'
 
-  # /cloud reload
-  reload:
-    success: '<prefix> <success>Reloaded the cloud commands!'
-    failed: '<prefix> <error>Couldn''t reload the cloud commands. Check the console.'
+  # /cloud broadcast ...
+  broadcast:
+    success: '<prefix> <success>Sent your message to <target>.'
+    message-empty: '<prefix> <error>Write a message to broadcast.'
+
+  # /cloud info
+  info:
+    title: '<prefix> <info><env:SIMPLECLOUD_NETWORK_DISPLAY_NAME:SimpleCloud>'
+    entry: '<separator>•</separator> <muted><key><separator>:</separator> <highlight><value>'
 
   # Shown when a command fails or is used wrong
   # Placeholders: <command>, <reason>, <value>, <min>, <max>, <options>

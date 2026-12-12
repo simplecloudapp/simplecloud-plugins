@@ -7,6 +7,8 @@ import java.util.UUID
 
 object PlayerPlaceholders : PlaceholderType<CloudPlayer> {
 
+    private const val PROPERTY_PREFIX = "property_"
+
     override val prefix = "player"
 
     override val properties = setOf(
@@ -22,6 +24,8 @@ object PlayerPlaceholders : PlaceholderType<CloudPlayer> {
         "last_seen",
     )
 
+    override val propertyPrefixes = setOf(PROPERTY_PREFIX)
+
     override fun getValue(resource: CloudPlayer, property: String): Any? = when (property) {
         "uuid" -> resource.uniqueId
         "name" -> resource.name
@@ -31,9 +35,9 @@ object PlayerPlaceholders : PlaceholderType<CloudPlayer> {
         "online" -> resource.isOnline
         "online_time" -> formatDuration(resource.onlineTimeSeconds)
         "online_time_seconds" -> resource.onlineTimeSeconds
-        "first_seen" -> resource.firstSeen
-        "last_seen" -> resource.lastSeen
-        else -> null
+        "first_seen" -> resource.firstSeen()
+        "last_seen" -> resource.lastSeen()
+        else -> if (property.startsWith(PROPERTY_PREFIX)) resource.properties[property.removePrefix(PROPERTY_PREFIX)] else null
     }
 
     override fun isViewerScoped() = true
@@ -53,7 +57,7 @@ object PlayerPlaceholders : PlaceholderType<CloudPlayer> {
         null
     }
 
-    private fun formatDuration(seconds: Long): String {
+    fun formatDuration(seconds: Long): String {
         val hours = seconds / 3600
         val minutes = seconds % 3600 / 60
         return "${hours}h ${minutes}m"

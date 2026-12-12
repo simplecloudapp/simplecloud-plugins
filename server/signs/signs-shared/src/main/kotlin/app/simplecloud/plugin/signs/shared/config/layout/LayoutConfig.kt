@@ -11,7 +11,6 @@ data class LayoutConfig(
     val matcher: Map<MatcherType, @JvmSuppressWildcards List<MatcherEntry>> = emptyMap(),
     val rule: String = "EMPTY",
     val priority: Int = 0,
-    val serverName: String = "%server-name%",
     val behindBlock: String? = null,
     val glowingText: Boolean = false,
     val frameUpdateInterval: Long = 500,

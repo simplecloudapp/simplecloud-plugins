@@ -1,6 +1,5 @@
 package app.simplecloud.npc.common.editor.npc
 
-import app.simplecloud.npc.common.editor.ui.Clicks
 import app.simplecloud.npc.common.editor.ui.Ui
 import app.simplecloud.npc.common.text.Msg
 import app.simplecloud.npc.core.config.NpcConfig

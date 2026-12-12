@@ -1,19 +1,19 @@
 package app.simplecloud.plugin.proxy.shared.command
 
-import app.simplecloud.plugin.core.shared.command.CloudSender
-import app.simplecloud.plugin.core.shared.command.CommandExceptionHandler
-import app.simplecloud.plugin.proxy.shared.ProxyEssentials
-import app.simplecloud.plugin.proxy.shared.command.commands.JoinStateCommand
-import app.simplecloud.plugin.proxy.shared.command.commands.LayoutCommand
-import app.simplecloud.plugin.proxy.shared.command.commands.ReloadCommand
+import app.simplecloud.core.shared.command.CloudSender
+import app.simplecloud.core.shared.command.CommandExceptionHandler
+import app.simplecloud.core.shared.config.ConfigurationFactory
+import app.simplecloud.plugin.proxy.shared.config.MessageConfig
 import app.simplecloud.plugin.proxy.shared.utilities.CommandPermissions
+import app.simplecloud.plugin.proxy.shared.utilities.text.MessageFormatter
 import org.incendo.cloud.CommandManager
 import org.incendo.cloud.context.CommandContext
 import org.incendo.cloud.permission.Permission
 
 class ProxyCommandHandler<C : CloudSender>(
+    private val messages: ConfigurationFactory<MessageConfig>,
+    private val formatter: MessageFormatter,
     private val manager: CommandManager<C>,
-    private val plugin: ProxyEssentials,
 ) {
 
     fun register() {
@@ -30,18 +30,13 @@ class ProxyCommandHandler<C : CloudSender>(
                 .permission(Permission.permission(CommandPermissions.HELP))
                 .build(),
         )
-        JoinStateCommand(plugin.api, plugin, manager).register()
-        LayoutCommand(plugin.api, plugin, manager).register()
-        ReloadCommand(plugin, manager).register()
-        CommandExceptionHandler(manager, plugin.messages).register()
+        CommandExceptionHandler(manager, messages).register()
     }
 
     private fun sendHelp(context: CommandContext<C>) {
         val sender = context.sender()
-        val help = plugin.messages.get().command.help
-        val formatter = plugin.messageFormatter
+        val help = messages.get().command.help
         val entries = listOf(
-            "reload" to CommandPermissions.RELOAD,
             "joinstate list" to CommandPermissions.JOINSTATE_INFO,
             "joinstate info" to CommandPermissions.JOINSTATE_INFO,
             "joinstate info <group|ps> <target> [id]" to CommandPermissions.JOINSTATE_INFO,

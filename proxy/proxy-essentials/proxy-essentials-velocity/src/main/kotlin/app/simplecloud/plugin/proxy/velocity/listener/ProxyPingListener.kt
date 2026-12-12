@@ -1,7 +1,6 @@
 package app.simplecloud.plugin.proxy.velocity.listener
 
 import app.simplecloud.plugin.proxy.shared.ProxyEssentials
-import app.simplecloud.plugin.proxy.shared.layout.ServerIconCache
 import app.simplecloud.plugin.proxy.shared.utilities.LocalPingSourceMatcher
 import com.velocitypowered.api.event.Subscribe
 import com.velocitypowered.api.event.proxy.ProxyPingEvent
@@ -14,32 +13,29 @@ class ProxyPingListener(
     private val essentials: ProxyEssentials,
 ) {
 
-    private val serverIconCache = ServerIconCache(essentials.serverIconDirectory)
-
     @Subscribe
     fun onProxyPing(event: ProxyPingEvent) {
-        val layoutService = essentials.layoutService
-        val layoutName = layoutService.getLayoutName(event.connection.virtualHost.getOrNull()?.hostString)
-        val layout = layoutService.getLayout(layoutName)
+        val layoutName = essentials.getLayoutName(event.connection.virtualHost.getOrNull()?.hostString)
+        val layout = essentials.getLayout(layoutName)
         val builder = event.ping.asBuilder()
 
-        val motdEntry = if (layout.motd.enabled) layoutService.getMotdEntry(layoutName, layout) else null
-        if (motdEntry != null) {
-            builder.description(essentials.messageFormatter.formatMotd(motdEntry.line1, motdEntry.line2))
+        val motd = essentials.getMotd(layoutName, layout)
+        if (motd != null) {
+            builder.description(motd)
         }
 
-        val icon = if (layout.serverIcon.enabled) serverIconCache.get(layout.serverIcon.file) else null
+        val icon = essentials.getServerIcon(layout)
         if (icon != null) {
             builder.favicon(Favicon(icon))
         }
 
         if (layout.version.name.enabled) {
-            builder.version(ServerPing.Version(-1, essentials.messageFormatter.formatLegacy(layout.version.name.text)))
+            builder.version(ServerPing.Version(-1, essentials.formatLegacy(layout.version.name.text)))
         }
 
         if (!LocalPingSourceMatcher.isLocal(event.connection.remoteAddress.address)) {
-            val onlinePlayers = essentials.playerCountService.getOnlinePlayers()
-            val countedMaxPlayers = essentials.playerCountService.getMaxPlayers()
+            val onlinePlayers = essentials.getOnlinePlayers()
+            val countedMaxPlayers = essentials.getMaxPlayers()
             val maxPlayersOverride = layout.version.slots.resolveMaxPlayersOverride(onlinePlayers, countedMaxPlayers)
             builder.onlinePlayers(onlinePlayers)
             if (maxPlayersOverride != null) {
@@ -50,7 +46,7 @@ class ProxyPingListener(
                 builder.clearSamplePlayers()
                 builder.samplePlayers(
                     *layout.playerList.playerList.map {
-                        ServerPing.SamplePlayer(essentials.messageFormatter.formatLegacy(it), UUID.randomUUID())
+                        ServerPing.SamplePlayer(essentials.formatLegacy(it), UUID.randomUUID())
                     }.toTypedArray(),
                 )
             }
