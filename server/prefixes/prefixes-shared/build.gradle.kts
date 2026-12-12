@@ -15,7 +15,6 @@ dependencies {
     }
     implementation(libs.protobuf.kotlin.lite)
     implementation(libs.bundles.configurate)
-    implementation(libs.bundles.cloud)
 }
 
 sourceSets {

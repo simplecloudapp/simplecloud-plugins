@@ -1,6 +1,5 @@
 package app.simplecloud.plugin.prefixes.minestom
 
-import app.simplecloud.core.minestom.command.MinestomCloudSenderMapper
 import app.simplecloud.core.minestom.permission.MinestomPermissions
 import app.simplecloud.plugin.prefixes.api.PrefixesApi
 import app.simplecloud.plugin.prefixes.api.PrefixesApiProvider
@@ -11,13 +10,10 @@ import app.simplecloud.plugin.prefixes.minestom.platform.MinestomPlatformImpl
 import app.simplecloud.plugin.prefixes.minestom.platform.MinestomPrefixesListener
 import app.simplecloud.plugin.prefixes.shared.Prefixes
 import app.simplecloud.plugin.prefixes.shared.PrefixesConstants
-import app.simplecloud.plugin.prefixes.shared.command.PrefixesCommand
 import net.luckperms.api.LuckPerms
 import net.minestom.server.MinecraftServer
 import net.minestom.server.entity.Player
 import net.minestom.server.event.EventNode
-import org.incendo.cloud.execution.ExecutionCoordinator
-import org.incendo.cloud.minestom.MinestomCommandManager
 import space.chunks.customname.minestom.CustomNamesMinestom
 import java.nio.file.Path
 import java.util.function.BiPredicate
@@ -25,7 +21,6 @@ import java.util.function.BiPredicate
 class PrefixesMinestom private constructor(
     directory: Path,
     permission: BiPredicate<Player, String>?,
-    private val registerCommands: Boolean,
     luckPerms: LuckPerms?,
 ) {
 
@@ -57,20 +52,7 @@ class PrefixesMinestom private constructor(
         }
 
         prefixes.sync?.start(tablist, listener)
-        registerCommands()
         prefixes.api.refreshAll()
-    }
-
-    private fun registerCommands() {
-        if (!registerCommands) return
-
-        val commandManager = MinestomCommandManager(
-            ExecutionCoordinator.asyncCoordinator(),
-            MinestomCloudSenderMapper(permissions),
-            permissions::hasPermission,
-        )
-
-        PrefixesCommand(commandManager, prefixes).register()
     }
 
     companion object {
@@ -83,10 +65,9 @@ class PrefixesMinestom private constructor(
         internal fun start(
             directory: Path,
             permission: BiPredicate<Player, String>?,
-            registerCommands: Boolean,
             luckPerms: LuckPerms?,
         ): PrefixesMinestom {
-            val instance = PrefixesMinestom(directory, permission, registerCommands, luckPerms)
+            val instance = PrefixesMinestom(directory, permission, luckPerms)
             instance.init()
             return instance
         }
