@@ -123,6 +123,7 @@ class PaperPlugin(
     }
 
     override fun onDisable() {
+        commandHandler.onDisable(this)
         PlaceholderApiHook.uninstall()
         server.servicesManager.unregisterAll(this)
         npcEffects?.shutdown()

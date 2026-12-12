@@ -1,6 +1,7 @@
 package app.simplecloud.plugin.signs.paper
 
 import app.simplecloud.api.CloudApi
+import app.simplecloud.plugin.core.paper.command.PaperCloudCommandManager
 import app.simplecloud.plugin.core.paper.command.PaperCloudSender
 import app.simplecloud.plugin.signs.paper.listener.SignListener
 import app.simplecloud.plugin.signs.shared.SignManager
@@ -23,6 +24,7 @@ class PaperSignsPlugin(
     }
 
     override fun onDisable() {
+        PaperCloudCommandManager.unregister(this, commandManager)
         signs.stop()
         api.close()
     }

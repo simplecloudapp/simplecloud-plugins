@@ -1,6 +1,7 @@
 package app.simplecloud.plugin.core.paper.command
 
 import io.papermc.paper.plugin.bootstrap.BootstrapContext
+import org.bukkit.plugin.Plugin
 import org.incendo.cloud.execution.ExecutionCoordinator
 import org.incendo.cloud.paper.PaperCommandManager
 
@@ -19,4 +20,15 @@ object PaperCloudCommandManager {
     ): PaperCommandManager.Bootstrapped<PaperCloudSender> = PaperCommandManager.builder(PaperCloudSenderMapper)
         .executionCoordinator(coordinator)
         .buildBootstrapped(context)
+
+    fun unregister(plugin: Plugin, manager: PaperCommandManager<PaperCloudSender>) {
+        val knownCommands = plugin.server.commandMap.knownCommands
+        val namespace = plugin.pluginMeta.name.lowercase()
+        val components = manager.commandTree().rootNodes().mapNotNull { it.component() }
+        val labels = components.flatMap { it.aliases() + it.name() }
+        labels.forEach { label ->
+            knownCommands.remove(label)
+            knownCommands.remove("$namespace:$label")
+        }
+    }
 }

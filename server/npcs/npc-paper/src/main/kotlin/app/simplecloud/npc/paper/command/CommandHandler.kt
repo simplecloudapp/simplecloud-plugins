@@ -4,6 +4,7 @@ import app.simplecloud.npc.common.command.NpcCommandExceptionHandler
 import app.simplecloud.npc.common.command.NpcCommandRegistrar
 import app.simplecloud.npc.common.plugin.NpcPluginContext
 import io.papermc.paper.plugin.bootstrap.BootstrapContext
+import org.bukkit.plugin.Plugin
 import org.incendo.cloud.annotations.AnnotationParser
 import org.incendo.cloud.brigadier.BrigadierSetting
 import org.incendo.cloud.execution.ExecutionCoordinator
@@ -35,5 +36,16 @@ class CommandHandler(
 
     fun onEnable() {
         commandManager.onEnable()
+    }
+
+    fun onDisable(plugin: Plugin) {
+        val knownCommands = plugin.server.commandMap.knownCommands
+        val namespace = plugin.pluginMeta.name.lowercase()
+        val components = commandManager.commandTree().rootNodes().mapNotNull { it.component() }
+        val labels = components.flatMap { it.aliases() + it.name() }
+        labels.forEach { label ->
+            knownCommands.remove(label)
+            knownCommands.remove("$namespace:$label")
+        }
     }
 }

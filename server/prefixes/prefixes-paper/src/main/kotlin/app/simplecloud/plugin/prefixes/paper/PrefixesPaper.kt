@@ -1,5 +1,6 @@
 package app.simplecloud.plugin.prefixes.paper
 
+import app.simplecloud.plugin.core.paper.command.PaperCloudCommandManager
 import app.simplecloud.plugin.core.paper.command.PaperCloudSender
 import app.simplecloud.plugin.prefixes.api.PrefixesApi
 import app.simplecloud.plugin.prefixes.paper.display.PaperDisplayManager
@@ -55,6 +56,7 @@ class PrefixesPaper(
     }
 
     override fun onDisable() {
+        PaperCloudCommandManager.unregister(this, commandManager)
         prefixes?.shutdown()
     }
 }
