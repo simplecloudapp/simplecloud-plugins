@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+No changes for server owners. Same plugin as 1.4.0, now also listed for Minecraft 26.4.
+
 ## 1.4.0
 
 ### Removed

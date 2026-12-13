@@ -12,6 +12,6 @@ dependencies {
 
 modrinth {
     projectId.set("U1XWdWNx")
-    gameVersions.set(listOf("1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3"))
+    gameVersions.set(listOf("1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4"))
     loaders.addAll("paper", "purpur", "folia")
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.3
+
+### Fixed
+- The Paper plugin failed to enable on Paper 26.4 with `ClassNotFoundException: net.minecraft.commands.synchronization.ArgumentTypeInfos`. It now works on Paper 26.4.
+
+### Changed
+- On Paper, the server refuses `/reload` while the plugin is installed, because it now registers its commands during the plugin bootstrap. Restart the server instead.
+
 ## 1.2.2
 
 No changes for server owners. Same plugin as 1.2.1, rebuilt with a fix to the release build.

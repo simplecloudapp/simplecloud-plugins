@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3
+
+No changes for server owners. Same plugin as 1.2.2, now also listed for Minecraft 26.4.
+
 ## 1.2.2
 
 ### Fixed

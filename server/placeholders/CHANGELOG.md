@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+No changes for server owners. Same plugin as 1.2.0, now also listed for Minecraft 26.4.
+
 ## 1.2.0
 
 Compared to 0.0.9, the last version on Modrinth.

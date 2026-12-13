@@ -12,7 +12,9 @@ import org.bukkit.block.sign.Side
 import org.bukkit.plugin.java.JavaPlugin
 import org.slf4j.LoggerFactory
 
-class PaperSignRenderer(private val plugin: JavaPlugin) : SignRenderer {
+class PaperSignRenderer : SignRenderer {
+
+    private val plugin: JavaPlugin get() = JavaPlugin.getPlugin(PaperSignsPlugin::class.java)
 
     private val logger = LoggerFactory.getLogger(PaperSignRenderer::class.java)
 

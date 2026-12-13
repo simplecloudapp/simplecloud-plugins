@@ -12,8 +12,10 @@ import org.incendo.cloud.context.CommandContext
 import kotlin.jvm.optionals.getOrNull
 
 class CommandSuggestions<C : NpcCommandSender>(
-    private val pluginContext: NpcPluginContext,
+    private val context: () -> NpcPluginContext,
 ) {
+    private val pluginContext: NpcPluginContext get() = context()
+
     @Suggestions("npcIds")
     fun suggestNpcId(): List<String> = pluginContext.npcRepository.ids()
 
