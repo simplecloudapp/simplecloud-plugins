@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.4
+
+### Breaking changes
+- Update the SimpleCloud API Plugin to `0.1.0-platform.64` or later before installing this version. Server Connection now uses the API to check the NATS connection. The server list still reloads after a reconnect.
+
 ## 1.2.3
 
 No changes for server owners. Same plugin as 1.2.2, now also listed for Minecraft 26.4.
