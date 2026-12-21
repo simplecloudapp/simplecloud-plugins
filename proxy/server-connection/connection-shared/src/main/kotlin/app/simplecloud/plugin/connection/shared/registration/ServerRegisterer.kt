@@ -9,7 +9,6 @@ import app.simplecloud.api.proxy.ProxyServerNames
 import app.simplecloud.api.server.Server
 import app.simplecloud.api.server.ServerQuery
 import app.simplecloud.api.server.ServerState
-import app.simplecloud.api.shaded.nats.client.Connection
 import app.simplecloud.plugin.connection.shared.config.ConnectionConfig
 import app.simplecloud.plugin.connection.shared.utilities.RegisteredServerResolver
 import app.simplecloud.plugin.core.shared.config.ConfigurationFactory
@@ -139,7 +138,10 @@ class ServerRegisterer(
         }
     }
 
-    private fun isConnected(): Boolean = (api as CloudApiImpl).natsConnection.status == Connection.Status.CONNECTED
+    private fun isConnected(): Boolean {
+        check(api is CloudApiImpl)
+        return api.isNatsConnected
+    }
 
     private suspend fun sync(): Boolean = syncMutex.withLock {
         syncRequired.set(!isConnected())
