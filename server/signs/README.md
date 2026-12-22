@@ -23,6 +23,8 @@
 </div>
 <br>
 
+This plugin is part of [SimpleCloud](https://simplecloud.app), a free tool for running and managing Minecraft server networks from one dashboard, on your own machines. You need a SimpleCloud network to use it.
+
 > All information about this project can be found in our detailed [documentation][docs-thisproject].
 
 The Signs Plugin is an intuitive tool that enhances server navigation within SimpleCloud. With this plugin, users can click on designated signs to instantly connect to different servers within your network.

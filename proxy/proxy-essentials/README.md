@@ -23,6 +23,8 @@
 </div>
 <br>
 
+This plugin is part of [SimpleCloud](https://simplecloud.app), a free tool for running and managing Minecraft server networks from one dashboard, on your own machines. You need a SimpleCloud network to use it.
+
 > All information about this project can be found in our detailed [documentation][docs-thisproject].
 
 The Proxy Plugin enhances your server network with customizable MOTD (Server Info) and Tablist features, offering extensive customization options through simple configuration files. All settings are synchronized across all proxies.
@@ -53,7 +55,7 @@ This repository is licensed under [Apache 2.0][license].
 [docs-thisproject]: https://simplecloud.app/docs/en/manual/plugin/proxy-essentials
 [docs-contribute]: https://simplecloud.app/docs/contribute
 
-[modrinth]: https://modrinth.com/plugin/proxy-essentials-plugin
+[modrinth]: https://modrinth.com/plugin/proxy-essentials
 [maven-central]: https://central.sonatype.com/artifact/app.simplecloud.controller/controller-api
 [dev]: https://repo.simplecloud.app/#/snapshots/app/simplecloud/controller/controller-api
 
