@@ -1,0 +1,72 @@
+name: update modrinth projects
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'proxy/*/README.md'
+      - 'server/*/README.md'
+      - '.depot/workflows/modrinth.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: modrinth-projects
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: ${{ matrix.folder }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: depot-ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - folder: proxy/command
+            project: qZsNJQis
+            docs: cloud-command
+          - folder: proxy/notify
+            project: daugEY3o
+          - folder: proxy/proxy-essentials
+            project: WzfN2mLK
+          - folder: proxy/server-connection
+            project: 4Vw4Mgla
+          - folder: server/npcs
+            project: eyNPY9oJ
+          - folder: server/placeholders
+            project: U1XWdWNx
+          - folder: server/prefixes
+            project: FZ0Sdplu
+          - folder: server/signs
+            project: M2XJERK4
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+
+      - name: update links and description
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          FOLDER: ${{ matrix.folder }}
+          PROJECT: ${{ matrix.project }}
+          DOCS: ${{ matrix.docs }}
+        run: |
+          repository="https://github.com/simplecloudapp/simplecloud-plugins"
+          docs="${DOCS:-$(basename "$FOLDER")}"
+          payload=$(jq -n \
+            --arg source_url "$repository/tree/main/$FOLDER" \
+            --arg issues_url "$repository/issues" \
+            --arg wiki_url "https://simplecloud.app/docs/en/manual/plugin/$docs" \
+            --rawfile body "$FOLDER/README.md" \
+            '{$source_url, $issues_url, $wiki_url, $body}')
+          curl --silent --show-error --fail-with-body \
+            --request PATCH \
+            --header "Authorization: $MODRINTH_TOKEN" \
+            --header "User-Agent: simplecloudapp/simplecloud-plugins" \
+            --json "$payload" \
+            "https://api.modrinth.com/v2/project/$PROJECT"
