@@ -23,6 +23,8 @@
 </div>
 <br>
 
+This plugin is part of [SimpleCloud](https://simplecloud.app), a free tool for running and managing Minecraft server networks from one dashboard, on your own machines. You need a SimpleCloud network to use it.
+
 > All information about this project can be found in our detailed [documentation][docs-thisproject].
 
 The placeholder plugin allows you to use all important parameters of the Cloud API as placeholders with the help of [PlaceholderAPI](https://github.com/PlaceholderAPI/PlaceholderAPI) or [MiniPlaceholders](https://github.com/MiniPlaceholders/MiniPlaceholders). This allows you to retrieve all information about a server or group as a placeholder.

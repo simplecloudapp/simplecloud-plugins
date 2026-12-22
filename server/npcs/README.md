@@ -23,6 +23,8 @@
 </div>
 <br>
 
+This plugin is part of [SimpleCloud](https://simplecloud.app), a free tool for running and managing Minecraft server networks from one dashboard, on your own machines. You need a SimpleCloud network to use it.
+
 > All information about this project can be found in our detailed [documentation][docs-thisproject].
 
 Create NPCs on your server that allow your players to access other subservers through the NPCs. Perform various actions such as sending messages, titles, or sounds. NPCs are rendered natively, so no third-party NPC plugin is needed, but Citizens, FancyNpcs, ZNPCsPlus and MythicMobs NPCs can still be used.

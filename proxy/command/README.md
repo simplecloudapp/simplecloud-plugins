@@ -22,6 +22,8 @@
 </div>
 <br>
 
+This plugin is part of [SimpleCloud](https://simplecloud.app), a free tool for running and managing Minecraft server networks from one dashboard, on your own machines. You need a SimpleCloud network to use it.
+
 > All information about this project can be found in our detailed [documentation][docs-thisproject].
 
 The Cloud Command Plugin empowers your network with in-game proxy commands, enabling efficient cloud management directly from within the game

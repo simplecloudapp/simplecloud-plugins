@@ -23,6 +23,8 @@
 </div>
 <br>
 
+This plugin is made by the team behind [SimpleCloud](https://simplecloud.app), a free tool for running and managing Minecraft server networks from one dashboard, on your own machines. It also works without SimpleCloud.
+
 > All information about this project can be found in our detailed [documentation][docs-thisproject].
 
 A Paper plugin and Minestom library for prefixes, suffixes and name colors in chat, the tab list and name tags. Groups come from a simple config or straight from LuckPerms, and on a SimpleCloud network chat and tab list can be shared across servers.
@@ -85,7 +87,7 @@ This repository is licensed under [Apache 2.0][license].
 [docs-thisproject]: https://simplecloud.app/docs/en/manual/plugin/prefixes
 [docs-contribute]: https://simplecloud.app/docs/contribute
 
-[modrinth]: https://modrinth.com/organization/simplecloud
+[modrinth]: https://modrinth.com/plugin/prefixes-plugin
 [dev]: https://repo.simplecloud.app/#/snapshots/app/simplecloud/plugin/prefixes
 
 [artifacts]: https://repo.simplecloud.app/#/snapshots/app/simplecloud/plugin/prefixes
