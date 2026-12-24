@@ -10,9 +10,7 @@ import org.bukkit.entity.Player
 import org.bukkit.plugin.java.JavaPlugin
 import java.util.concurrent.CompletableFuture
 
-class PaperSignTargetFinder : SignTargetFinder<PaperCloudSender> {
-
-    private val plugin: JavaPlugin get() = JavaPlugin.getPlugin(PaperSignsPlugin::class.java)
+class PaperSignTargetFinder(private val plugin: JavaPlugin) : SignTargetFinder<PaperCloudSender> {
 
     override suspend fun find(sender: PaperCloudSender): SignLocation? {
         val player = sender.getCommandSender() as? Player ?: return null

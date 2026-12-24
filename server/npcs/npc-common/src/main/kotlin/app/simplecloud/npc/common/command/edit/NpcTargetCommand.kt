@@ -16,7 +16,7 @@ import org.incendo.cloud.annotations.Argument
 import org.incendo.cloud.annotations.Command
 import org.incendo.cloud.annotations.Permission
 
-class NpcTargetCommand<C : NpcCommandSender>(context: () -> NpcPluginContext) : AbstractNpcCommand<C>(context) {
+class NpcTargetCommand<C : NpcCommandSender>(pluginContext: NpcPluginContext) : AbstractNpcCommand<C>(pluginContext) {
 
     @Command("$COMMAND_SYNTAX edit <id> target list")
     @Permission(COMMAND_PERMISSION)

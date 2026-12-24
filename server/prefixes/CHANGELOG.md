@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.4
+
+### Added
+- Support for Paper 26.4.1.
+- Support for Minecraft 26.4 on Minestom.
+
+### Fixed
+- On Paper, the server refused to reload plugins while the plugin was installed. `/bukkit:reload` works again, but a restart is still recommended.
+
 ## 1.2.3
 
 ### Fixed

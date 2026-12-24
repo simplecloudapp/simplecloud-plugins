@@ -42,6 +42,6 @@ tasks.shadowJar {
 
 modrinth {
     projectId.set("FZ0Sdplu")
-    gameVersions.set(listOf("26.2", "26.3", "26.4"))
+    gameVersions.set(listOf("26.2", "26.3", "26.4", "26.4.1"))
     loaders.addAll("paper", "purpur", "folia")
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.3
+
+### Added
+- Support for Paper 26.4.1.
+
+### Fixed
+- The server refused to reload plugins while the plugin was installed. `/bukkit:reload` works again, but a restart is still recommended.
+
+### Changed
+- The plugin is a Bukkit plugin again, with a `plugin.yml` instead of a `paper-plugin.yml`, as before 1.2.2.
+
 ## 1.2.2
 
 ### Fixed

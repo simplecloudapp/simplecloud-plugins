@@ -28,8 +28,8 @@ import org.incendo.cloud.annotations.Permission
 import java.util.logging.Level
 
 class NpcCommand<C : NpcCommandSender>(
-    context: () -> NpcPluginContext,
-) : AbstractNpcCommand<C>(context) {
+    pluginContext: NpcPluginContext,
+) : AbstractNpcCommand<C>(pluginContext) {
 
     @Command(COMMAND_SYNTAX)
     @Permission(COMMAND_PERMISSION)
