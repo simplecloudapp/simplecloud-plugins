@@ -43,7 +43,6 @@ tasks.shadowJar {
         exclude(dependency("org.jetbrains:annotations"))
     }
 
-    exclude("plugin.yml")
     exclude("META-INF/maven/**")
     exclude("META-INF/services/javax.annotation.processing.Processor")
     exclude("META-INF/gradle/**")
@@ -116,6 +115,7 @@ modrinth {
             "26.2",
             "26.3",
             "26.4",
+            "26.4.1",
         ),
     )
     loaders.addAll("paper", "purpur")

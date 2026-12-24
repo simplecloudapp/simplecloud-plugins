@@ -9,23 +9,15 @@ import org.incendo.cloud.CommandManager
 
 class PrefixesCommand<C : CloudSender>(
     private val manager: CommandManager<C>,
-    private val prefixes: () -> Prefixes,
+    private val prefixes: Prefixes,
 ) {
 
-    private val messages get() = prefixes().messages.get()
+    private val messages get() = prefixes.messages.get()
 
     fun register() {
-        registerCommands()
-        registerExceptionHandler()
-    }
-
-    fun registerCommands() {
         registerHelp()
         registerReload()
-    }
-
-    fun registerExceptionHandler() {
-        CommandExceptionHandler(manager, prefixes().messages).register()
+        CommandExceptionHandler(manager, prefixes.messages).register()
     }
 
     private fun registerHelp() {
@@ -40,7 +32,7 @@ class PrefixesCommand<C : CloudSender>(
                 .literal("reload")
                 .permission(PrefixesPermissions.RELOAD)
                 .handler {
-                    val message = if (prefixes().reload()) messages.command.reload.success else messages.command.reload.failed
+                    val message = if (prefixes.reload()) messages.command.reload.success else messages.command.reload.failed
                     it.sender().sendMessage(messages.msg(message))
                 },
         )

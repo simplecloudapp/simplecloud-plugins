@@ -1,13 +1,12 @@
 package app.simplecloud.npc.paper.command
 
-import app.simplecloud.npc.paper.PaperPlugin
 import io.papermc.paper.command.brigadier.CommandSourceStack
-import org.bukkit.plugin.java.JavaPlugin
+import org.bukkit.plugin.Plugin
 import org.incendo.cloud.SenderMapper
 
-object PaperCommandSenderMapper : SenderMapper<CommandSourceStack, PaperCommandSender> {
-    override fun map(base: CommandSourceStack): PaperCommandSender =
-        PaperCommandSender(JavaPlugin.getPlugin(PaperPlugin::class.java), base)
-
+class PaperCommandSenderMapper(
+    private val plugin: Plugin,
+) : SenderMapper<CommandSourceStack, PaperCommandSender> {
+    override fun map(base: CommandSourceStack): PaperCommandSender = PaperCommandSender(plugin, base)
     override fun reverse(mapped: PaperCommandSender): CommandSourceStack = mapped.stack
 }

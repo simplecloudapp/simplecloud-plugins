@@ -20,7 +20,7 @@ velocity = "4.1.0-SNAPSHOT"
 bungeecord = "1.21-R0.4"
 waterdog = "2.0.4-SNAPSHOT"
 paper = "26.4.build.+"
-minestom = "26_3-SNAPSHOT"
+minestom = "26_4-SNAPSHOT"
 
 # Platform Dependencies
 placeholderapi = "2.12.3"
@@ -42,6 +42,7 @@ protobuf-kotlin = "4.36.2"
 # Cloud Command
 cloud = "2.1.0"
 cloud-platform = "2.0.1"
+cloud-paper = "2.0.2-simplecloud.1"
 cloud-minestom = "2.2.0-SNAPSHOT"
 
 # NPCs
@@ -111,7 +112,7 @@ cloud-core = { module = "org.incendo:cloud-core", version.ref = "cloud" }
 cloud-coroutines = { module = "org.incendo:cloud-kotlin-coroutines", version.ref = "cloud" }
 cloud-velocity = { module = "org.incendo:cloud-velocity", version.ref = "cloud-platform" }
 cloud-bungee = { module = "org.incendo:cloud-bungee", version.ref = "cloud-platform" }
-cloud-paper = { module = "org.incendo:cloud-paper", version.ref = "cloud-platform" }
+cloud-paper = { module = "org.incendo:cloud-paper", version.ref = "cloud-paper" }
 cloud-minestom = { module = "org.incendo:cloud-minestom", version.ref = "cloud-minestom" }
 cloud-annotations = { module = "org.incendo:cloud-annotations", version.ref = "cloud" }
 
